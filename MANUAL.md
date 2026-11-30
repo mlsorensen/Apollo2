@@ -175,6 +175,9 @@ Without a scale, the MICRA card fills the screen as a single hero:
     *target − overshoot*. The overshoot compensation is learned from each
     auto‑stopped shot's settled weight, so accuracy improves over the first
     few shots.
+    As a backstop, an Auto shot that has not reached its target after
+    60 seconds is ended anyway (the machine stops brewing by itself before
+    then); it goes to review like any other shot.
   - **Shot detect** *(needs a paired scale — with none paired the firmware
     runs in Manual mode whatever was last chosen, and the pill isn't shown)*:
     no wiring needed — the shot is detected from the weight

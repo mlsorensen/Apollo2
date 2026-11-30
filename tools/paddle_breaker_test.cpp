@@ -67,7 +67,12 @@ struct FakeScale : public IScale {
     return snap;
   }
   ScaleFeatures features() const override { return ScaleFeatures{}; }
-  void tare() override { weight = 0.0f; }
+  bool defer_tare = false;  // true = the command is counted but lands later (or never)
+  int tares = 0;
+  void tare() override {
+    ++tares;
+    if (!defer_tare) weight = 0.0f;
+  }
   int device_setting_count() const override { return 0; }
   ScaleSettingDesc device_setting(int) const override { return ScaleSettingDesc{}; }
   int device_setting_value(int) const override { return -1; }
@@ -94,6 +99,14 @@ struct Rig {
   // (the controller's own sense cadence).
   void run(uint32_t ms) {
     for (uint32_t end = t + ms; t < end; t += 25) bc.poll(t);
+  }
+  // A live scale: `w` reported as a fresh reading every 100 ms for `ms`.
+  void feed(float w, uint32_t ms) {
+    scale.weight = w;
+    for (uint32_t end = t + ms; t < end; t += 25) {
+      if (t % 100 == 0) ++scale.seq;
+      bc.poll(t);
+    }
   }
   void set(bool level, uint32_t hold_ms) {
     pad.level = level;
@@ -303,9 +316,196 @@ void test_boot_adoption_is_not_a_pulse() {
   CHECK(!pad.driven);  // no surprise auto-start
 }
 
+// The Auto shot's baseline against a tare that lands late (2026-11-29: a
+// partner Umbra's zero showed after the baseline deadline, the baseline
+// stayed at the cup's weight and the shot ran to the machine's own limit).
+// feed() is a live 10 Hz stream; run() alone is a stalled one.
+void test_auto_baseline_and_limit() {
+  auto stopped = [](Rig& r) {
+    return !r.pad.driven && r.bc.snapshot().phase == ShotPhase::kSettling;
+  };
+  {
+    // The normal flow: cup on, not tared; the tare lands at once.
+    Rig r(ShotMode::kAuto);
+    r.scale.weight = 200.0f;
+    r.set(true, 100);
+    CHECK(r.scale.tares == 1);
+    CHECK(r.bc.snapshot().phase == ShotPhase::kBrewing);
+    r.feed(0.0f, 9000);
+    r.feed(33.0f, 200);
+    CHECK(r.pad.driven);
+    r.feed(34.5f, 200);  // target 36 - overshoot 2
+    CHECK(stopped(r));
+  }
+  {
+    // The tare shows 2 s after the flip: inside the deadline, nothing special.
+    Rig r(ShotMode::kAuto);
+    r.scale.defer_tare = true;
+    r.scale.weight = 200.0f;
+    r.set(true, 100);
+    r.feed(200.0f, 1900);
+    CHECK(!r.bc.snapshot().baseline_set);
+    r.feed(0.0f, 200);
+    CHECK(r.bc.snapshot().baseline_set);
+    r.feed(20.0f, 9000);
+    CHECK(r.pad.driven);
+    r.feed(34.5f, 200);
+    CHECK(stopped(r));
+  }
+  {
+    // The tare lands after the deadline: the stale baseline is replaced by
+    // the scale's zero and the stop comes at the target on the raw reading.
+    Rig r(ShotMode::kAuto);
+    r.scale.defer_tare = true;
+    r.scale.weight = 200.0f;
+    r.set(true, 100);
+    r.feed(200.0f, 3000);        // deadline passes: baseline = 200
+    CHECK(r.bc.snapshot().baseline_set);
+    CHECK(r.bc.snapshot().start_weight_g > 199.0f);
+    r.feed(0.0f, 400);           // the tare lands; not yet long enough
+    CHECK(r.bc.snapshot().start_weight_g > 199.0f);
+    r.feed(0.0f, 400);
+    CHECK(r.bc.snapshot().start_weight_g == 0.0f);
+    r.feed(33.0f, 6000);
+    CHECK(r.pad.driven);
+    r.feed(34.5f, 200);
+    CHECK(stopped(r));
+  }
+  {
+    // The same, landing in two steps with espresso already running.
+    Rig r(ShotMode::kAuto);
+    r.scale.defer_tare = true;
+    r.scale.weight = 200.0f;
+    r.set(true, 100);
+    r.feed(200.0f, 3000);
+    r.feed(90.0f, 100);
+    r.feed(0.8f, 300);
+    r.feed(1.6f, 300);
+    r.feed(2.4f, 300);
+    CHECK(r.bc.snapshot().start_weight_g == 0.0f);
+    r.feed(20.0f, 6000);
+    CHECK(r.pad.driven);
+    r.feed(34.5f, 200);
+    CHECK(stopped(r));
+  }
+  {
+    // The tare never lands: the cup's weight stays the baseline, and the
+    // stop still comes at the target.
+    Rig r(ShotMode::kAuto);
+    r.scale.defer_tare = true;
+    r.scale.weight = 200.0f;
+    r.set(true, 100);
+    r.feed(200.0f, 9000);
+    r.feed(233.0f, 200);
+    CHECK(r.pad.driven);
+    r.feed(234.5f, 200);
+    CHECK(stopped(r));
+  }
+  {
+    // Tare lost, then part of the load comes off (a saucer): the reading is
+    // nowhere near zero, so the baseline stays and nothing stops.
+    Rig r(ShotMode::kAuto);
+    r.scale.defer_tare = true;
+    r.scale.weight = 215.0f;
+    r.set(true, 100);
+    r.feed(215.0f, 9000);
+    r.feed(150.0f, 3000);
+    CHECK(r.pad.driven);
+    CHECK(r.bc.snapshot().start_weight_g > 214.0f);
+  }
+  {
+    // A healthy shot: one glitched zero, a glitch that the stream then
+    // stalls on, and a knocked cup. None moves the baseline or stops early.
+    Rig r(ShotMode::kAuto);
+    r.set(true, 100);
+    r.feed(0.0f, 9000);
+    r.feed(25.0f, 500);
+    r.feed(0.0f, 100);           // one bad sample
+    r.feed(25.0f, 500);
+    CHECK(r.pad.driven);
+    r.scale.weight = 0.0f;       // a bad sample, then no fresh ones for 2 s
+    r.run(2000);
+    r.feed(25.0f, 500);
+    r.feed(8.0f, 300);           // knocked: dips and comes back
+    r.feed(25.0f, 500);
+    r.feed(-30.0f, 1500);        // cup lifted off a tared scale, put back
+    r.feed(25.0f, 500);
+    CHECK(r.pad.driven);
+    CHECK(r.bc.snapshot().start_weight_g == 0.0f);
+    r.feed(34.5f, 200);
+    CHECK(stopped(r));
+  }
+  {
+    // Deadline baseline, glitch at zero, then the stream stalls: one sample
+    // held for seconds is not evidence.
+    Rig r(ShotMode::kAuto);
+    r.scale.defer_tare = true;
+    r.scale.weight = 200.0f;
+    r.set(true, 100);
+    r.feed(200.0f, 3000);
+    r.scale.weight = 0.0f;
+    ++r.scale.seq;
+    r.run(3000);
+    CHECK(r.bc.snapshot().start_weight_g > 199.0f);
+    // ...and neither is zero seen on both sides of a scale blackout.
+    r.feed(200.0f, 300);
+    r.feed(0.0f, 300);
+    r.scale.connected = false;
+    r.run(1000);
+    r.scale.connected = true;
+    r.feed(0.0f, 300);
+    CHECK(r.bc.snapshot().start_weight_g > 199.0f);
+  }
+  {
+    // Known wrong outcome, kept fail-safe: tare lost, cup lifted for a
+    // second and put back -> the shot stops when the cup returns, and that
+    // stop does not teach the learned drip.
+    Rig r(ShotMode::kAuto);
+    r.scale.defer_tare = true;
+    r.scale.weight = 200.0f;
+    r.set(true, 100);
+    r.feed(200.0f, 9000);
+    r.feed(220.0f, 500);
+    r.feed(0.0f, 1000);
+    r.feed(220.0f, 200);
+    CHECK(stopped(r));
+    r.feed(221.0f, 4000);        // settles into review
+    CHECK(r.bc.snapshot().phase == ShotPhase::kReview);
+    CHECK(r.bc.snapshot().overshoot_g == 2.0f);
+  }
+  {
+    // The time limit: a shot that never reaches its target is ended at 60 s,
+    // line open, through settle into review; the paddle is still ON, and
+    // flipping it back OFF afterwards is the usual cleanup.
+    Rig r(ShotMode::kAuto);
+    r.set(true, 100);
+    r.feed(0.0f, 58900);
+    CHECK(r.pad.driven);
+    CHECK(r.bc.snapshot().phase == ShotPhase::kBrewing);
+    r.feed(0.0f, 1100);
+    CHECK(stopped(r));
+    CHECK(r.bc.snapshot().shot_ms >= 60000 && r.bc.snapshot().shot_ms < 60100);
+    r.feed(0.0f, 4000);
+    CHECK(r.bc.snapshot().phase == ShotPhase::kReview);
+    const int drives = r.pad.drive_true;
+    r.set(false, 500);
+    CHECK(r.pad.drive_true == drives);
+    CHECK(!r.pad.driven);
+    CHECK(!r.tripped());
+  }
+  {
+    // Manual shots have no limit: the user owns the paddle.
+    Rig r(ShotMode::kManual);
+    r.set(true, 90000);
+    CHECK(r.pad.driven);
+  }
+  std::printf("auto shot: late, lost and stepped tares, glitches, the 60 s limit\n");
+}
+
 }  // namespace
 
 int main() {
+  test_auto_baseline_and_limit();
   test_chatter_trips();
   test_backflush_never_trips();
   test_flush_flush_shot();

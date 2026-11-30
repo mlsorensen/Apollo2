@@ -224,18 +224,30 @@ class BrewController : public IBrewController {
   uint32_t flush_at_ms_ = 0;      // when the delay ends and the run starts
   uint32_t flush_off_ms_ = 0;     // when the run ends
 
-  // Brewing bookkeeping: the baseline weight is (re)read ~1.2s after the tare
+  // Brewing bookkeeping: the baseline weight is (re)read ~2.5s after the tare
   // command so a dropped tare can't fake progress ("confirm starting weight").
   float start_g_ = 0.0f;
   bool baseline_set_ = false;
   uint32_t baseline_at_ms_ = 0;
+  // The Auto shot's baseline was replaced by the scale's own zero mid-shot
+  // (stale-baseline rule in poll_wired): such a shot never teaches (1 B).
+  bool rebased_ = false;
 
   uint32_t settle_until_ms_ = 0;
   uint32_t settle_floor_ms_ = 0;  // earliest the drip test may freeze
+  // The three counters below serve kSettling (the drip test) AND, while
+  // kBrewing, the stale-baseline rule's evidence count (since-ms / last seq /
+  // fresh readings). The phases are exclusive and end_shot() re-arms them, so
+  // the rule costs no state of its own (memory budget rule).
   uint32_t settle_mark_ms_ = 0;   // rate-window start (0 = not yet opened)
   float settle_mark_g_ = 0.0f;
   uint32_t settle_mark_seq_ = 0;  // stream liveness for that window
   uint8_t settle_calm_ = 0;       // consecutive windows under the drip threshold
+  void stale_clear() {
+    settle_mark_ms_ = 0;
+    settle_calm_ = 0;
+  }
+  static bool in_zero_band(float w) { return w > -kPreTaredG && w < kPreTaredG; }
   uint32_t review_until_ms_ = 0;
   uint32_t review_reject_seq_ = 0;  // paddle ON edges swallowed during kReview
   uint32_t scale_refuse_seq_ = 0;   // ON edges refused: armed mode needs a scale
@@ -264,8 +276,23 @@ class BrewController : public IBrewController {
   static constexpr uint8_t kBreakerRejectTrip = 10;    // rejected pulses / window
   static constexpr uint8_t kBreakerShortTrip = 4;      // short accepted pulses / window
   static constexpr uint32_t kBreakerShortMs = 500;     // "short" = edges closer than this
-  static constexpr uint32_t kBaselineDelayMs = 1200;  // tare settle before baseline
+  // How long a sent tare may take to show before the reading is taken as the
+  // baseline anyway. It must outlast the Acaia driver's 1000 ms auto-zero hold
+  // (a tare landing slightly negative is held that long) plus the command's
+  // own latency; 1200 ms raced it.
+  static constexpr uint32_t kBaselineDelayMs = 2500;
   static constexpr float kPreTaredG = 0.5f;           // |weight| under this = already tared
+  // Stale-baseline rule (poll_wired): the shot's total this far below zero
+  // while the scale reads between -kPreTaredG and kStaleZeroMaxG, on at least
+  // kStaleSamples fresh readings spanning kStaleHoldMs. kStaleNetG must stay
+  // above 2 x kPreTaredG, or a healthy shot could satisfy it.
+  static constexpr float kStaleNetG = 2.0f;
+  static constexpr float kStaleZeroMaxG = 5.0f;
+  static constexpr uint32_t kStaleHoldMs = 500;
+  static constexpr uint8_t kStaleSamples = 3;
+  // An Auto shot still open this long has missed its stop: the machine ends a
+  // brew by itself before then. The line opens and the shot ends.
+  static constexpr uint32_t kAutoShotLimitMs = 60000;
   // Drip settle before the freeze. The window ENDS when the drips stop, not on
   // a fixed timer: the weight the overshoot learner grades against has to be a
   // settled one, and how long that takes varies per grind/basket/flow. kSettleMs

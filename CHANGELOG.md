@@ -21,6 +21,8 @@ the headings as plain lines); leave out a list that would be empty.
 - **Felicita Arc scale.** Pair it under Settings → Scale → Bluetooth for live weight, flow graph, battery, tare and brew by weight. Keep the Arc in grams and in its plain weighing mode.
 
 ### Fixes
+- **An Auto shot no longer runs on when the scale zeroes late.** If the tare sent at the paddle flip takes effect late, Apollo now notices the scale has been zeroed and stops at the target as usual. Before, the shot could run until the machine's own time limit.
+- **Auto shots end at 60 seconds.** An Auto shot that has not reached its target after 60 seconds is stopped and goes to review, instead of staying open until the paddle is flipped back.
 - **The bench legend steps aside during a shot.** With the bench scale beside the graph, the amber dot, its reading and the right-hand axis leave the legend from the shot's start through its review, when the plot follows the shot alone and the bench card already shows the weight. They return with the live sweep.
 - **No chime after a Bluetooth blip.** A machine that is already warm when Apollo connects, or reconnects after a short link drop, no longer chimes when the next shot's boiler dip recovers. The chime still marks a real warm-up, once per turn-on.
 - **A tare resets dose detection.** Taring the bench scale, on Apollo or on the scale itself, makes the new zero the reference, so a scale left reading below zero no longer offers a phantom dose after a tare, and what you put on next is offered at its real weight.

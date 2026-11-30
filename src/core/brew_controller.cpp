@@ -50,7 +50,10 @@ void BrewController::poll(uint32_t now_ms) {
       if (baseline_set_) {
         const float err = (s.weight_g - start_g_) - target_g_;  // + = overshot
         if (auto_stopped_) {
-          learn_overshoot(overshoot_g_, overshoot_saved_, err, persist_overshoot_);
+          // A shot whose baseline was replaced mid-shot stopped on a total
+          // that may be missing its first drips: it teaches nothing.
+          if (!rebased_)
+            learn_overshoot(overshoot_g_, overshoot_saved_, err, persist_overshoot_);
         } else if (hint_fired_) {
           learn_overshoot(hint_overshoot_g_, hint_overshoot_saved_, err,
                           persist_hint_overshoot_);
@@ -379,15 +382,21 @@ void BrewController::poll_wired(uint32_t now_ms) {
             auto_stopped_ = false;
             hint_fired_ = false;  // per-shot: only THIS shot's hint may teach
             blind_since_ms_ = 0;
-            if (s0.weight_g > -kPreTaredG && s0.weight_g < kPreTaredG) {
+            rebased_ = false;
+            stale_clear();
+            if (in_zero_band(s0.weight_g)) {
               // Scale already reads ~0 (tared with the cup on — the natural
               // flow): baseline is confirmed instantly, no mid-shot tare, no
               // graph hold, no dropped samples at the start of the trace.
               start_g_ = s0.weight_g;
               baseline_set_ = true;
+              logf("Brew: baseline %.1f g (scale already zeroed)\n",
+                   static_cast<double>(start_g_));
             } else {
               // Fallback for a forgotten tare: zero the scale now and hold the
               // baseline (and the graph) until the command settles.
+              logf("Brew: tare sent (scale reads %.1f g)\n",
+                   static_cast<double>(s0.weight_g));
               scale_.tare();
               baseline_set_ = false;
               baseline_at_ms_ = now_ms + kBaselineDelayMs;
@@ -404,6 +413,20 @@ void BrewController::poll_wired(uint32_t now_ms) {
   }
 
   // --- Automated shot: baseline then stop-at-target.
+  // Time limit first, whatever the scale says: the machine ends a brew on its
+  // own before this, so an Auto shot still open here has missed its stop for
+  // some reason the weight math cannot see. Open the line and end the shot
+  // like a paddle cut (settle, review, auto-flush; no overshoot learning).
+  // The physical paddle is left ON, exactly as after a target stop.
+  if (phase_ == ShotPhase::kBrewing && timer_.elapsed_ms(now_ms) >= kAutoShotLimitMs) {
+    logf("Brew: shot time limit (%us) -> stopped\n",
+         static_cast<unsigned>(kAutoShotLimitMs / 1000u));
+    set_drive(false);
+    timer_.stop(now_ms);
+    auto_stopped_ = false;
+    blind_since_ms_ = 0;
+    end_shot(now_ms, now_ms);
+  }
   if (phase_ == ShotPhase::kBrewing) {
     const ScaleSnapshot s = scale_.snapshot();
     if (!s.connected) {
@@ -413,6 +436,7 @@ void BrewController::poll_wired(uint32_t now_ms) {
       // (the tare survives a link blip, so the baseline stays valid). Only a
       // sustained loss cancels the automation — the machine keeps running
       // either way; the user still owns the paddle.
+      stale_clear();  // the evidence must be continuous: never across a gap
       if (blind_since_ms_ == 0) {
         blind_since_ms_ = now_ms;
       } else if (reached(now_ms, blind_since_ms_ + kBlindGraceMs)) {
@@ -422,23 +446,59 @@ void BrewController::poll_wired(uint32_t now_ms) {
       }
     } else if (!baseline_set_) {
       blind_since_ms_ = 0;
+      stale_clear();
       // Confirm the instant the tare visibly lands (weight snaps to ~0 — a
       // notify or two, typically 100-300ms), so the graph hold is barely
       // noticeable. The deadline is only the dropped-command fallback: past it,
-      // whatever the scale reads becomes the baseline and the math still works.
-      if ((s.weight_g > -kPreTaredG && s.weight_g < kPreTaredG) ||
-          reached(now_ms, baseline_at_ms_)) {
+      // whatever the scale reads becomes the baseline and the math still works
+      // (a tare that lands later still is caught by the stale-baseline rule).
+      const bool zeroed = in_zero_band(s.weight_g);
+      if (zeroed || reached(now_ms, baseline_at_ms_)) {
         start_g_ = s.weight_g;
         baseline_set_ = true;
+        logf("Brew: baseline %.1f g (%s, %u ms after the flip)\n",
+             static_cast<double>(start_g_),
+             zeroed ? "tare landed" : "deadline, tare not seen",
+             static_cast<unsigned>(timer_.elapsed_ms(now_ms)));
       }
-    } else if (s.weight_g - start_g_ >= target_g_ - overshoot_g_) {
-      blind_since_ms_ = 0;
-      set_drive(false);
-      timer_.stop(now_ms);
-      auto_stopped_ = true;
-      end_shot(now_ms, now_ms);
     } else {
       blind_since_ms_ = 0;
+      // Stale baseline: the deadline latched a real weight (the cup) and the
+      // scale was zeroed afterwards — a tare that landed late, or one pressed
+      // on the scale. The shot's total then sits well below zero while the
+      // scale itself reads about zero, a state no healthy shot can be in:
+      // with the baseline inside the zero band the two tests exclude each
+      // other. Seen on fresh readings for kStaleHoldMs, the scale's own zero
+      // becomes the baseline. A glitched sample, a stalled stream and a
+      // partly unloaded pan (reading well above zero) never satisfy it.
+      if (s.weight_g - start_g_ <= -kStaleNetG && s.weight_g > -kPreTaredG &&
+          s.weight_g < kStaleZeroMaxG) {
+        if (settle_mark_ms_ == 0) {
+          settle_mark_ms_ = now_ms | 1u;  // 0 means "not counting"
+          settle_mark_seq_ = s.seq;
+          settle_calm_ = 1;
+        } else if (s.seq != settle_mark_seq_) {
+          settle_mark_seq_ = s.seq;
+          if (settle_calm_ < 255) ++settle_calm_;
+        }
+        if (settle_calm_ >= kStaleSamples && now_ms - settle_mark_ms_ >= kStaleHoldMs) {
+          logf("Brew: scale zeroed after the baseline (reads %.1f g, baseline was "
+               "%.1f g, %u ms after the flip) -> baseline 0\n",
+               static_cast<double>(s.weight_g), static_cast<double>(start_g_),
+               static_cast<unsigned>(timer_.elapsed_ms(now_ms)));
+          start_g_ = 0.0f;
+          rebased_ = true;  // this shot's result says nothing about drip lag
+          stale_clear();
+        }
+      } else {
+        stale_clear();
+      }
+      if (s.weight_g - start_g_ >= target_g_ - overshoot_g_) {
+        set_drive(false);
+        timer_.stop(now_ms);
+        auto_stopped_ = true;
+        end_shot(now_ms, now_ms);
+      }
     }
   }
 }
