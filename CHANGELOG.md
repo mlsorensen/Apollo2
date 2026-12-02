@@ -9,7 +9,7 @@ maps — plain ASCII plus `— – → … × ' "` — or they render as empty b
 Each version lists `### Features` first, then `### Fixes` (the device shows
 the headings as plain lines); leave out a list that would be empty.
 
-## Unreleased
+## v1.5.0
 
 ### Features
 - **Tap the graph to pause it.** A tap on the live flow graph holds the trace and legend still so you can look at it; an amber PAUSED tag shows beside the window caption. Tap again to resume. It also resumes after the Review hold time or when a shot starts, redrawn up to the present.
