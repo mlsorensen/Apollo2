@@ -42,7 +42,8 @@
 //     inside it scores the run from the level then current, in every case
 //     including a scale that came back charged; none fails the run
 //     (kCalibrationNoClock), never a guessed drain. A session that ends
-//     inside the grace costs nothing: the next one starts it afresh.
+//     inside the grace costs nothing and does not restart it: the grace is
+//     connected time in total (RAM only, so a reboot starts it again).
 //     Guard rails (owner, 2026-11-13, loosened 2026-11-17): a run shorter
 //     than kCalibrationMinSpanS or a drop under kCalibrationMinDropPct is
 //     noise on an integer gauge and is reported as 0, "too short" — the user

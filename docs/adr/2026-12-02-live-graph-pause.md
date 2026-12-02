@@ -32,8 +32,9 @@ else while the screen holds" is not available without a second buffer.
   sits in the free middle between the 1/3 and 2/3 ticks.
 - **It releases itself**: after the Review hold time (one setting for both
   freezes), at once when a shot starts or is detected, when the idle screen
-  comes up, and on anything that repaints the graph from the rings (the unit
-  switch, the ESPRESSO | BENCH switch, a sweep-style change, a Home rebuild).
+  comes up, when the last scale disconnects, and on anything that repaints
+  the graph from the rings (the unit switch, the ESPRESSO | BENCH switch, a
+  sweep-style or drop-negative change, a Home rebuild).
 
 ## Consequences
 
@@ -44,8 +45,11 @@ else while the screen holds" is not available without a second buffer.
 - `flow_graph_tick(..., hold)` is the only place that knows about the pause in
   the graph code; `flow_graph_resume()` repaints and `set_flow_paused_hint()`
   owns the pill.
-- A scale that disconnects during a pause leaves the held picture up; the
-  usual blanking runs after the release.
+- The last scale disconnecting ends the pause, and the graph blanks as it
+  does live: held through an outage, the tick would have recorded the gap as
+  a flat line at the reconnect weight.
+- The dose chip's body is clickable with no handler, so a tap that misses its
+  x is swallowed and does not fall through to the plot and pause it.
 - The pill follows the row alignment rule: it is a layout-ignoring child and
   moves nothing in the card.
 

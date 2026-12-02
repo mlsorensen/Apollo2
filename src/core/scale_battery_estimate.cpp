@@ -48,7 +48,10 @@ void ScaleBatteryEstimate::on_reading(int pct, std::time_t now) {
     dirty_ = true;
     return;
   }
-  if (pct == s_.live_pct) return;  // frozen, or a live value that held
+  // Frozen, or a live value that held. Not while a calibration ending is
+  // held: the restart was already seen, so a gauge that flickers back to the
+  // frozen value must still end the run once the clock is there.
+  if (pct == s_.live_pct && cal_hold_ticks_ == 0) return;
   if (s_.stale_since != 0) {
     // A frozen gauge can't change: the scale restarted.
     if (s_.cal_running && now <= 0) {
@@ -111,8 +114,7 @@ void ScaleBatteryEstimate::on_hold_tick(int pct, std::time_t now) {
     return;
   }
   if (now > 0) {  // the clock arrived inside the grace: score it now
-    cal_hold_ticks_ = 0;
-    on_reading(pct, now);
+    on_reading(pct, now);  // clears the hold
     return;
   }
   if (++cal_hold_ticks_ <= kCalibrationClockGraceTicks) return;
@@ -129,10 +131,10 @@ void ScaleBatteryEstimate::on_hold_tick(int pct, std::time_t now) {
 }
 
 void ScaleBatteryEstimate::on_session_end(bool slept, std::time_t now) {
-  // A held ending does not survive the session, and does not fail with it: a
-  // drop and re-dial inside the grace must not cost a multi-day run. The next
-  // session's first reading starts the hold, and its grace, afresh.
-  cal_hold_ticks_ = 0;
+  // A held calibration ending neither fails nor resets with the session: a
+  // drop and re-dial inside the grace must not cost a multi-day run, and the
+  // grace is connected time in total, so an offline Apollo whose sessions are
+  // each shorter than the grace still reaches the failure.
   if (now <= 0) return;  // no trusted clock: nothing to timestamp
   s_.last_seen = static_cast<uint32_t>(now);
   if (slept && s_.have_live && s_.stale_since == 0) {

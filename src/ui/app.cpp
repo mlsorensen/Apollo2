@@ -2044,6 +2044,7 @@ void App::set_use_fahrenheit(bool on) {
 
 void App::set_drop_negative_flow(bool on) {
   if (display_ != nullptr) display_->set_drop_negative_flow(on);  // persist
+  end_graph_pause("flow setting");
   ui::set_flow_drop_negative(home_, on);  // apply + clear the g/s ring
 }
 
@@ -3336,10 +3337,14 @@ void App::pump_scale_chart() {
     }
   }
   // The pause also ends on its own: after the Review hold time (one setting
-  // for both freezes), or when the idle screen comes up.
+  // for both freezes), when the idle screen comes up, or when the last scale
+  // goes (the live graph blanks then, and a held one must not record the
+  // outage as a flat line at the reconnect weight).
   if (graph_paused_at_ms_ != 0) {
     if (screensaver_on_) {
       end_graph_pause("idle screen");
+    } else if (!snap.connected && !bench_snapshot().connected) {
+      end_graph_pause("scale gone");
     } else if (lv_tick_get() - graph_paused_at_ms_ >=
                static_cast<uint32_t>(settings_.review_hold_s) * 1000u) {
       end_graph_pause("timeout");

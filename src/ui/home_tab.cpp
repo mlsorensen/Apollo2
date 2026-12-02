@@ -625,7 +625,8 @@ void populate_flow_graph(lv_obj_t* card, HomeWidgets& out) {
     lv_obj_t* chip = lv_obj_create(legend_row);
     lv_obj_remove_style_all(chip);
     lv_obj_remove_flag(chip, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(chip, LV_OBJ_FLAG_CLICKABLE);
+    // Clickable with no handler: the body swallows a tap. Since the plot under
+    // it takes taps (pause), a miss beside the x must not fall through to it.
     lv_obj_move_to_index(chip, 0);  // on top of the legend
     lv_obj_set_style_bg_color(chip, lv_color_hex(ui::theme::bg()), 0);
     lv_obj_set_style_bg_opa(chip, LV_OPA_70, 0);
@@ -3295,7 +3296,10 @@ void flow_graph_tick(HomeWidgets& w, const core::ScaleSnapshot& scale,
   // back on show). Only with nothing connected does the plot blank and
   // idle until a scale reconnects.
   if (!esp_on && !bench_on) {
-    if (hold) return;  // keep the held picture; the blanking runs after the release
+    if (hold) {  // keep the held picture; App ends the pause, then this blanks it
+      w.flow_tick = lv_tick_get();  // no backlog of steps for the outage
+      return;
+    }
     if (!w.flow_blanked) {
       reset_flow_graph(w);
       reset_flow_history(w);  // reconnect weights won't relate to these samples

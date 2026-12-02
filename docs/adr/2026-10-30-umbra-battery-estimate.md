@@ -86,8 +86,9 @@ grace runs out, the level can no longer be tied to a time, so the run fails
 and says the clock was missing (`kCalibrationNoClock`; in the blob it is the
 too-short result with `cal_hours` = `kCalibrationNoClockHours`, so the layout
 is unchanged). It is never scored as a full drain ([why](#ev-no-clock)). A
-session that ends inside the grace costs nothing: the next session's first
-reading starts it afresh, so a link drop cannot throw away a multi-day run.
+session that ends inside the grace costs nothing, so a link drop cannot throw
+away a multi-day run, and does not restart it: the grace is connected time in
+total, so an offline Apollo with short sessions still reaches the failure.
 The hold is one RAM-only 16-bit count in the engine's existing padding.
 The measured drop and hours are persisted with the pending result
 in the blob's former reserved bytes and shown in the Store / Discard modal.
@@ -164,7 +165,7 @@ on the bench.
 - 2026-11-01: shipped in v1.3.0-beta.1 (9f8379e).
 - 2026-11-13: a run ends at any restart and uses the restart reading when it is below the start; guard rails 24 h / 10 %; drop + hours persisted in the reserved bytes and shown in the modal (issue #12). Before, only a full drain measured and the ending reading was ignored.
 - 2026-11-17: guard rails loosened to 12 h / 3 %: the 24 h / 10 % floors rejected a real 9 % over 48 h run on the bench Umbra (4 %/day) and a morning-to-morning run minutes short of a day.
-- 2026-12-02: a run armed while the gauge is already stale starts at once from that stale period (issue #18, first half); before, it waited for a restart and another sleep. An ending reading with no clock is held for a grace of about two minutes and fails the run, saying why, if no clock arrives; before, it was scored as a full drain. (A first cut failed it at the session end; a link drop inside the NTP race would have cost a multi-day run. The grace was first two minutes and was lengthened the same day: seconds cover the NTP race, the rest covers a WiFi outage, and half an hour is noise against a run of 12 h or more.)
+- 2026-12-02: a run armed while the gauge is already stale starts at once from that stale period (issue #18, first half); before, it waited for a restart and another sleep. An ending reading with no clock is held for a grace of about 30 minutes of connected time and fails the run, saying why, if no clock arrives; before, it was scored as a full drain. (A first cut failed it at the session end; a link drop inside the NTP race would have cost a multi-day run. The grace was first two minutes and was lengthened the same day: seconds cover the NTP race, the rest covers a WiFi outage, and half an hour is noise against a run of 12 h or more.)
 
 ### Sources
 

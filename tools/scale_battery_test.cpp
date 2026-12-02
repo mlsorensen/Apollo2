@@ -218,19 +218,39 @@ int test_calibration_ending_without_clock() {
   CHECK(!e.calibration_end_held());
   CHECK(e.calibration_drop_pct() == 10 && e.take_calibration_result() == 5);
 
-  // The link drops inside the grace, with or without a clock: the run is
-  // kept, and the next session's reading starts the grace afresh.
+  // The link drops inside the grace: the run is kept, and the grace carries
+  // on from where it was, so short offline sessions still add up to a failure.
   e.arm();
   e.on_session_end(true, kT0 + 25 * kDay);
   e.on_reading(40);
   for (int i = 0; i < kCalibrationClockGraceTicks - 5; ++i) e.on_hold_tick(40, 0);
   e.on_session_end(false, 0);
-  CHECK(e.armed() && e.state().cal_running && !e.calibration_end_held());
+  CHECK(e.armed() && e.state().cal_running && e.calibration_end_held());
   e.on_reading(40);
-  for (int i = 0; i < 10; ++i) e.on_hold_tick(40, 0);  // a fresh grace: no failure
+  for (int i = 0; i < 4; ++i) e.on_hold_tick(40, 0);
   CHECK(e.armed() && e.state().cal_running);
-  e.on_hold_tick(40, kT0 + 27 * kDay);
+  e.on_hold_tick(40, 0);  // the grace, counted across both sessions, is spent
+  CHECK(e.take_calibration_result() == kCalibrationNoClock);
+  e.on_reading(40, kT0 + 26 * kDay);
+
+  // ... and a clock in the second session scores it.
+  e.arm();
+  e.on_session_end(true, kT0 + 26 * kDay);
+  e.on_reading(30);
+  for (int i = 0; i < 100; ++i) e.on_hold_tick(30, 0);
+  e.on_session_end(false, 0);
+  e.on_hold_tick(30, kT0 + 28 * kDay);
   CHECK(e.calibration_drop_pct() == 10 && e.take_calibration_result() == 5);
+
+  // The gauge flickers back to the frozen value before the clock arrives:
+  // the restart was already seen, so the run still ends (a ~0 drop, too short).
+  e.arm();
+  e.on_session_end(true, kT0 + 29 * kDay);
+  e.on_reading(29);   // restarted, no clock
+  e.on_hold_tick(30, kT0 + 31 * kDay);  // latest reading equals the frozen 30
+  CHECK(!e.calibration_end_held() && !e.armed());
+  CHECK(e.take_calibration_result() == kCalibrationTooShort);
+  e.on_reading(40, kT0 + 31 * kDay);
 
   // A scale that comes back CHARGED with no clock is held like any other and
   // scored by the usual came-back-charged rule once the clock arrives.

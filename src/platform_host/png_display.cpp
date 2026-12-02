@@ -1,3 +1,4 @@
+#include <cstdio>
 #include "platform_host/png_display.h"
 
 #include <chrono>
@@ -45,6 +46,9 @@ namespace host {
 
 void pin_tick(uint32_t ms) {
   const uint32_t now = host_tick_ms();
+  if (ms < now)  // the pinned picture would then differ from run to run
+    std::fprintf(stderr, "pin_tick: %u ms is in the past (tick is %u); pinning to now\n",
+                 static_cast<unsigned>(ms), static_cast<unsigned>(now));
   g_tick_pinned = true;
   g_tick_pin = ms > now ? ms : now;  // never backwards, whatever the caller asks
 }
