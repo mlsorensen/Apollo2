@@ -730,7 +730,7 @@ shows as normal.
   too little to measure: you see **Calibration incomplete**; start again and
   leave it longer. The measurement needs Apollo's clock, which is set over
   WiFi: if the scale comes back while Apollo has no clock, Apollo waits about
-  two minutes for one, then reports the calibration incomplete and says the
+  half an hour for one, then reports the calibration incomplete and says the
   clock was missing. While a calibration is running the button reads
   **Cancel**.
 

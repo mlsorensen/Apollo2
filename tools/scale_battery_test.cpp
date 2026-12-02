@@ -186,7 +186,7 @@ int test_calibration_ending_without_clock() {
   CHECK(e.take_calibration_result() == 5);
   CHECK(!e.armed() && e.state().stale_since == 0 && e.state().live_pct == 28);
 
-  // Fully offline: the grace (about two minutes of connection) runs out with
+  // Fully offline: the grace (about 30 minutes of connection) runs out with
   // no clock. The run fails and says why; it is never scored as a full drain.
   e.on_reading(100, kT0 + 16 * kDay);
   e.arm();
