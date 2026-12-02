@@ -186,15 +186,19 @@ int test_calibration_ending_without_clock() {
   CHECK(e.take_calibration_result() == 5);
   CHECK(!e.armed() && e.state().stale_since == 0 && e.state().live_pct == 28);
 
-  // Fully offline: the session ends still without a clock. The run fails;
-  // it is never scored as a full drain.
+  // Fully offline: the grace (about two minutes of connection) runs out with
+  // no clock. The run fails and says why; it is never scored as a full drain.
   e.on_reading(100, kT0 + 16 * kDay);
   e.arm();
   e.on_session_end(true, kT0 + 16 * kDay);
   e.on_reading(100);
   e.on_session_end(true, kT0 + 20 * kDay);
-  e.on_reading(60);            // restarted, no clock
-  e.on_session_end(true, 0);   // session over, still none
+  e.on_reading(60);  // restarted, no clock
+  CHECK(e.calibration_end_held());
+  for (int i = 0; i < kCalibrationClockGraceTicks - 1; ++i) e.on_hold_tick(60, 0);
+  CHECK(e.armed() && e.state().cal_running);  // still inside the grace
+  e.on_hold_tick(60, 0);
+  CHECK(!e.calibration_end_held());
   CHECK(e.calibration_hours() == kCalibrationNoClockHours && e.calibration_drop_pct() == 0);
   CHECK(e.state().cal_result == kCalibrationTooShort);  // what the blob stores
   CHECK(e.take_calibration_result() == kCalibrationNoClock);
@@ -203,24 +207,51 @@ int test_calibration_ending_without_clock() {
   CHECK(e.state().stale_since == 0 && e.state().live_pct == 60);
   CHECK(e.take_calibration_result() == kCalibrationNone);
 
-  // A session that ends WITH a clock after a held reading keeps the run: the
-  // next reading ends it.
+  // NTP lands a few seconds after the scale: the tick scores the run from the
+  // level in hand, without waiting for another reading from the scale.
   e.arm();
   e.on_session_end(true, kT0 + 22 * kDay);
   e.on_reading(50);
-  e.on_session_end(false, kT0 + 23 * kDay);
-  CHECK(e.armed() && e.state().cal_running);
-  e.on_reading(50, kT0 + 24 * kDay);
+  for (int i = 0; i < 30; ++i) e.on_hold_tick(50, 0);
+  CHECK(e.take_calibration_result() == kCalibrationNone);
+  e.on_hold_tick(50, kT0 + 24 * kDay);
+  CHECK(!e.calibration_end_held());
   CHECK(e.calibration_drop_pct() == 10 && e.take_calibration_result() == 5);
 
-  // Cancel while a reading is held: nothing fails later.
+  // The link drops inside the grace, with or without a clock: the run is
+  // kept, and the next session's reading starts the grace afresh.
   e.arm();
   e.on_session_end(true, kT0 + 25 * kDay);
   e.on_reading(40);
+  for (int i = 0; i < kCalibrationClockGraceTicks - 5; ++i) e.on_hold_tick(40, 0);
+  e.on_session_end(false, 0);
+  CHECK(e.armed() && e.state().cal_running && !e.calibration_end_held());
+  e.on_reading(40);
+  for (int i = 0; i < 10; ++i) e.on_hold_tick(40, 0);  // a fresh grace: no failure
+  CHECK(e.armed() && e.state().cal_running);
+  e.on_hold_tick(40, kT0 + 27 * kDay);
+  CHECK(e.calibration_drop_pct() == 10 && e.take_calibration_result() == 5);
+
+  // A scale that comes back CHARGED with no clock is held like any other and
+  // scored by the usual came-back-charged rule once the clock arrives.
+  e.arm();
+  e.on_session_end(true, kT0 + 28 * kDay);
+  e.on_reading(40);
+  e.on_session_end(true, kT0 + 38 * kDay);
+  e.on_reading(100);  // recharged, no clock
+  CHECK(e.calibration_end_held() && e.armed());
+  e.on_hold_tick(100, kT0 + 39 * kDay);
+  CHECK(e.calibration_drop_pct() == 40 && e.calibration_hours() == 10 * 24);
+  CHECK(e.take_calibration_result() == 4);
+
+  // Cancel while a reading is held: nothing fails later.
+  e.arm();
+  e.on_session_end(true, kT0 + 40 * kDay);
+  e.on_reading(90);
   e.disarm();
-  e.on_session_end(true, 0);
+  for (int i = 0; i < kCalibrationClockGraceTicks + 5; ++i) e.on_hold_tick(90, 0);
   CHECK(e.take_calibration_result() == kCalibrationNone);
-  e.on_reading(100, kT0 + 26 * kDay);
+  e.on_reading(100, kT0 + 41 * kDay);
   // Armed at 80 and came back charged to 100: the reading is above the
   // start, so the pack is taken to have died when last seen: 80 % / 10 days.
   e.on_reading(80);

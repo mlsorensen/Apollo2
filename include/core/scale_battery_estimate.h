@@ -38,8 +38,11 @@
 //     through the plug-in) assumes the scale hit 0 % when it was last seen,
 //     as before; one above is gauge flicker, a ~0 drop, never a charge.
 //     With NO clock the ending reading is held back (the gauge stays stale)
-//     until a reading arrives with one; if the session ends still without a
-//     clock the run fails (kCalibrationNoClockHours), never a guessed drain.
+//     for a grace of about two minutes of connection (on_hold_tick): a clock
+//     inside it scores the run from the level then current, in every case
+//     including a scale that came back charged; none fails the run
+//     (kCalibrationNoClock), never a guessed drain. A session that ends
+//     inside the grace costs nothing: the next one starts it afresh.
 //     Guard rails (owner, 2026-11-13, loosened 2026-11-17): a run shorter
 //     than kCalibrationMinSpanS or a drop under kCalibrationMinDropPct is
 //     noise on an integer gauge and is reported as 0, "too short" — the user
@@ -74,6 +77,11 @@ constexpr int kCalibrationNoClock = -2;
 // cal_hours of a run that failed because no clock was available to time the
 // reading that ended it (reported as kCalibrationTooShort; the UI words it).
 constexpr uint16_t kCalibrationNoClockHours = 0xFFFF;
+// How long a run's ending waits for a clock, in on_hold_tick() calls (the link
+// thread's 100 ms loop, so about 2 minutes): room for NTP syncing just after
+// the scale connects, or a short WiFi outage. Past it the level in hand can
+// no longer be tied to a time.
+constexpr uint16_t kCalibrationClockGraceTicks = 1200;
 constexpr long kCalibrationMinSpanS = 12L * 60 * 60;
 constexpr int kCalibrationMinDropPct = 3;
 
@@ -116,6 +124,12 @@ class ScaleBatteryEstimate {
   // A session with the scale ended; `slept` = we sent it the sleep command.
   // `now` = trusted Unix time, or 0.
   void on_session_end(bool slept, std::time_t now);
+  // Call ~10x/s while the scale is connected, with its latest reading: runs
+  // the grace of a calibration ending held for want of a clock (a no-op
+  // otherwise). Scores the run the moment `now` is trusted; fails it when
+  // kCalibrationClockGraceTicks pass without one.
+  void on_hold_tick(int pct, std::time_t now);
+  bool calibration_end_held() const { return cal_hold_ticks_ != 0; }
 
   // What to show now (`now` as above).
   ScaleBatteryView view(std::time_t now) const;
@@ -138,9 +152,10 @@ class ScaleBatteryEstimate {
  private:
   ScaleBatteryState s_;
   bool dirty_ = false;
-  // RAM only: a run's ending reading arrived with no clock and is held back
-  // until one syncs or the session ends (sits in the padding after dirty_).
-  bool cal_end_deferred_ = false;
+  // RAM only: a run's ending reading arrived with no clock and is held back;
+  // counts on_hold_tick() calls since (0 = nothing held). Sits in the padding
+  // after dirty_.
+  uint16_t cal_hold_ticks_ = 0;
 };
 
 // The stored form: a fixed byte layout (never the struct's memory layout).

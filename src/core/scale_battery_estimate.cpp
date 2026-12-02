@@ -52,18 +52,18 @@ void ScaleBatteryEstimate::on_reading(int pct, std::time_t now) {
   if (s_.stale_since != 0) {
     // A frozen gauge can't change: the scale restarted.
     if (s_.cal_running && now <= 0) {
-      // The reading that ends a run, with no clock to time it: hold it back.
-      // The scale repeats its level, so a reading after the clock syncs ends
-      // the run properly; a session that ends still without a clock fails it
-      // (on_session_end). Never scored as a full drain.
-      if (!cal_end_deferred_) {
-        cal_end_deferred_ = true;
+      // The reading that ends a run, with no clock to time it: hold it back
+      // and start the grace count (on_hold_tick). A clock inside the grace
+      // scores the run from the level then current; none fails it. Never
+      // scored as a full drain.
+      if (cal_hold_ticks_ == 0) {
+        cal_hold_ticks_ = 1;
         core::logf("ScaleBattery: calibration end held, no clock yet (%d%% -> %d%%)\n",
                    s_.live_pct, pct);
       }
       return;
     }
-    cal_end_deferred_ = false;
+    cal_hold_ticks_ = 0;
     core::logf("ScaleBattery: live again (%d%% -> %d%%)\n", s_.live_pct, pct);
     if (s_.cal_running) {
       // A reading not clearly above the start is the measurement itself (the
@@ -104,20 +104,35 @@ void ScaleBatteryEstimate::on_reading(int pct, std::time_t now) {
   s_.live_pct = static_cast<uint8_t>(pct);
 }
 
-void ScaleBatteryEstimate::on_session_end(bool slept, std::time_t now) {
-  if (cal_end_deferred_) {
-    cal_end_deferred_ = false;
-    if (now <= 0 && s_.cal_running) {
-      // The whole session passed without a clock: the run cannot be timed.
-      core::logf("ScaleBattery: calibration failed, no clock when the scale came back\n");
-      s_.cal_result = kCalibrationTooShort;
-      s_.cal_drop = 0;
-      s_.cal_hours = kCalibrationNoClockHours;
-      s_.cal_armed = false;
-      s_.cal_running = false;
-      dirty_ = true;
-    }
+void ScaleBatteryEstimate::on_hold_tick(int pct, std::time_t now) {
+  if (cal_hold_ticks_ == 0) return;
+  if (!s_.cal_running || s_.stale_since == 0) {
+    cal_hold_ticks_ = 0;
+    return;
   }
+  if (now > 0) {  // the clock arrived inside the grace: score it now
+    cal_hold_ticks_ = 0;
+    on_reading(pct, now);
+    return;
+  }
+  if (++cal_hold_ticks_ <= kCalibrationClockGraceTicks) return;
+  // The grace ran out with the scale connected and still no clock: the level
+  // in hand can no longer be tied to a time, so the run fails and says why.
+  cal_hold_ticks_ = 0;
+  core::logf("ScaleBattery: calibration failed, no clock after the scale came back\n");
+  s_.cal_result = kCalibrationTooShort;
+  s_.cal_drop = 0;
+  s_.cal_hours = kCalibrationNoClockHours;
+  s_.cal_armed = false;
+  s_.cal_running = false;
+  dirty_ = true;
+}
+
+void ScaleBatteryEstimate::on_session_end(bool slept, std::time_t now) {
+  // A held ending does not survive the session, and does not fail with it: a
+  // drop and re-dial inside the grace must not cost a multi-day run. The next
+  // session's first reading starts the hold, and its grace, afresh.
+  cal_hold_ticks_ = 0;
   if (now <= 0) return;  // no trusted clock: nothing to timestamp
   s_.last_seen = static_cast<uint32_t>(now);
   if (slept && s_.have_live && s_.stale_since == 0) {
@@ -158,7 +173,7 @@ void ScaleBatteryEstimate::arm() {
   s_.cal_result = kCalibrationNone;
   s_.cal_drop = 0;
   s_.cal_hours = 0;
-  cal_end_deferred_ = false;
+  cal_hold_ticks_ = 0;
   // Armed into a gauge that is already frozen: the run starts on the spot,
   // from the stamp and value the stale period already holds. Waiting for the
   // next live -> stale transition would wait for a restart AND another sleep,
@@ -174,7 +189,7 @@ void ScaleBatteryEstimate::arm() {
 }
 
 void ScaleBatteryEstimate::disarm() {
-  cal_end_deferred_ = false;
+  cal_hold_ticks_ = 0;
   if (!s_.cal_armed && !s_.cal_running) return;
   s_.cal_armed = false;
   s_.cal_running = false;
