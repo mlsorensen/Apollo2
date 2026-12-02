@@ -712,7 +712,9 @@ shows as normal.
   restart it: hold its button to turn it off and on, or put it on the charger
   (that restarts it too). When it comes back, Apollo shows how much it used
   over how long, the drain per day that works out to, and the current
-  setting: **Store** saves it, **Discard** keeps the setting. Connect the
+  setting: **Store** saves it, **Discard** keeps the setting. If the scale
+  has already slept since its last restart when you tap Start, the
+  measurement counts from that sleep, so no extra night is needed. Connect the
   scale to Apollo soon after the restart: a scale left charging first reads
   higher than it was, and the figure comes out low. A scale that comes back
   at or above the level it started from is taken to have run flat first, as

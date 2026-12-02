@@ -26,7 +26,9 @@
 //     floored at 0. It feeds the normal low-battery warning, marked estimated.
 //   - Nothing is persisted per reading (a live gauge flickers 35/34/35): only
 //     the transitions and session ends dirty the state.
-//   - Calibration, armed by the user: measures the next stale period. Start =
+//   - Calibration, armed by the user: measures the next stale period, or the
+//     current one when armed while already stale (it then runs from that
+//     period's own stamp and frozen value). Start =
 //     the last-live % when it goes stale; end = the stale -> live flip, i.e.
 //     the scale restarted (its button, or a charger plug-in — both restart
 //     it). The reading that ends the run is the measurement when it is BELOW

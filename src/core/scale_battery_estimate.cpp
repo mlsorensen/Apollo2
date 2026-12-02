@@ -129,6 +129,17 @@ void ScaleBatteryEstimate::arm() {
   s_.cal_result = kCalibrationNone;
   s_.cal_drop = 0;
   s_.cal_hours = 0;
+  // Armed into a gauge that is already frozen: the run starts on the spot,
+  // from the stamp and value the stale period already holds. Waiting for the
+  // next live -> stale transition would wait for a restart AND another sleep,
+  // and a woken Umbra reporting its frozen value looks healthy meanwhile
+  // (issue #18).
+  if (s_.have_live && s_.stale_since != 0) {
+    s_.cal_running = true;
+    s_.cal_start_pct = s_.live_pct;
+    core::logf("ScaleBattery: calibration armed into a frozen gauge, runs from %d%%\n",
+               s_.live_pct);
+  }
   dirty_ = true;
 }
 

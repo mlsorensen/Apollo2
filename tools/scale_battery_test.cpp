@@ -349,15 +349,35 @@ int test_calibration_too_short_is_reported() {
   return 0;
 }
 
-int test_calibration_armed_while_stale_waits() {
+int test_calibration_armed_while_stale_starts_at_once() {
+  // The bench case (issue #18): the gauge froze at 35 %, the run was armed
+  // two days into that stale period, the scale was dozed again that night and
+  // restarted two days later reading 22 %. The run counts from the freeze.
   ScaleBatteryEstimate e;
-  e.on_reading(90);
+  e.on_reading(35);
   e.on_session_end(true, kT0);
-  e.arm();  // mid stale period: this one doesn't count
-  e.on_reading(100);  // charged
-  CHECK(e.take_calibration_result() == kCalibrationNone);
+  e.on_reading(35);                       // woken: still the frozen value
+  e.arm();                                // armed into the frozen gauge
+  CHECK(e.armed() && e.state().cal_running && e.state().cal_start_pct == 35);
+  CHECK(e.state().stale_since == static_cast<uint32_t>(kT0));
+  e.on_session_end(true, kT0 + 2 * kDay); // the doze that night changes nothing
+  CHECK(e.state().cal_running && e.state().cal_start_pct == 35);
+  CHECK(e.state().stale_since == static_cast<uint32_t>(kT0));
+  e.on_reading(22, kT0 + 4 * kDay);       // restarted: 13 % over 4 days
+  CHECK(e.calibration_drop_pct() == 13 && e.calibration_hours() == 4 * 24);
+  CHECK(e.take_calibration_result() == 3);
+  CHECK(!e.armed());
+  // Armed while stale, then it comes back charged before any further session:
+  // nothing to measure, and the user is told rather than left armed.
+  e.on_reading(90);
+  e.on_session_end(true, kT0 + 10 * kDay);
+  e.arm();
+  e.on_reading(100);
+  CHECK(e.take_calibration_result() == kCalibrationTooShort);
+  // Armed while live still waits for the sleep.
+  e.arm();
   CHECK(e.armed() && !e.state().cal_running);
-  e.on_session_end(true, kT0 + kDay);
+  e.on_session_end(true, kT0 + 11 * kDay);
   CHECK(e.state().cal_running && e.state().cal_start_pct == 100);
   return 0;
 }
@@ -453,7 +473,7 @@ int main() {
       test_calibration_pending_detail_round_trip,
       test_calibration_old_tail,
       test_calibration_too_short_is_reported,
-      test_calibration_armed_while_stale_waits,
+      test_calibration_armed_while_stale_starts_at_once,
       test_calibration_clamped_and_disarm,
       test_blob_round_trip,
       test_blob_rejects_other_scale_and_garbage,

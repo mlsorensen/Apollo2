@@ -2334,7 +2334,9 @@ void App::battery_calibration_tapped() {
       "Calibrate battery drain",
       "Use the scale as usual. The next day or later, restart it (hold its "
       "button to turn it off and on) or charge it. Apollo measures the drain "
-      "up to that restart and offers the result when the scale comes back.");
+      "up to that restart and offers the result when the scale comes back. "
+      "If the scale has slept since its last restart, the measurement counts "
+      "from that sleep.");
   lv_obj_t* row = modal_button_row(card);
   modal_button(row, "Start", ui::theme::accent(), on_cal_arm, this);
   modal_button(row, "Cancel", ui::theme::rail(), on_token_cancel, this);

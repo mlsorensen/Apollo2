@@ -2,7 +2,7 @@
 
 - **Status:** Open (built and shipping in the 1.3.0 betas; blob format frozen; the frozen-vs-last-live check at a sleep below 100 % and the first full calibration run are still outstanding)
 - **Area:** radio
-- **First decided:** 2026-10-30 · **Last changed:** 2026-11-17
+- **First decided:** 2026-10-30 · **Last changed:** 2026-12-02
 - **Boards:** all (Umbra in partner mode only)
 
 ## Context
@@ -59,7 +59,9 @@ stale ones):
 <a id="dd-calibration"></a>
 Calibration: arm, use the scale, restart it the next day or later (its button,
 or the charger: both restart it). The run starts at the last-live % when the
-scale goes stale and ends on the first reading that differs from it. That
+scale goes stale and ends on the first reading that differs from it. Armed
+while the gauge is already stale, the run starts on the spot from that stale
+period's own stamp and frozen value ([why](#ev-armed-stale)). That
 reading is the measurement when it is below the start (drop = start minus
 reading, over the time from going stale to the reading); two or more
 ABOVE the start the scale came back charged and the pack is taken to have
@@ -100,6 +102,19 @@ unplug both restart the scale; live readings flicker 35/34/35.
 A calibration run armed at 7 %/day on the bench X-8: `stale at 100 %` at
 15:18:12 on 2026-10-30, the estimate held `~100 %` through two reboots.
 
+<a id="ev-armed-stale"></a>
+Armed into a frozen gauge (issue #18): on the bench Umbra a run armed with the
+gauge frozen at 35 % only set the armed flag, because a run started only at
+the live-to-stale transition. The doze that night could not start it, the
+restart two days later logged `live again (35% -> 22%)` with no calibration
+line, and the arm was left waiting for another cycle. A woken Umbra reports
+its frozen value and looks healthy, so nothing told the user. The stamp and
+frozen value are already in the blob, so the measurement is as good as one
+started at the sleep. Still unproven and not built: whether a PAIRED Umbra
+sleeps on its own while Apollo is away, which would freeze the gauge without
+the engine noticing (the second half of issue #18; it needs Apollo powered
+off for over an hour with the Umbra connected).
+
 ### Alternatives and dead ends
 
 - Awake-minutes models and auto-learning from the %-curve: rejected (the
@@ -119,6 +134,7 @@ A calibration run armed at 7 %/day on the bench X-8: `stale at 100 %` at
 - 2026-11-01: shipped in v1.3.0-beta.1 (9f8379e).
 - 2026-11-13: a run ends at any restart and uses the restart reading when it is below the start; guard rails 24 h / 10 %; drop + hours persisted in the reserved bytes and shown in the modal (issue #12). Before, only a full drain measured and the ending reading was ignored.
 - 2026-11-17: guard rails loosened to 12 h / 3 %: the 24 h / 10 % floors rejected a real 9 % over 48 h run on the bench Umbra (4 %/day) and a morning-to-morning run minutes short of a day.
+- 2026-12-02: a run armed while the gauge is already stale starts at once from that stale period (issue #18, first half); before, it waited for a restart and another sleep.
 
 ### Sources
 
