@@ -322,14 +322,65 @@ int test_calibration_ending_without_clock() {
     ScaleBatteryState st;
     st.have_live = true;
     st.live_pct = 70;
-    st.cal_running = true;  // but not stale
+    st.cal_running = true;  // but not stale, and the armed flag is missing
     ScaleBatteryEstimate e;
     e.load(st);
-    CHECK(!e.state().cal_running);
+    CHECK(!e.state().cal_running && e.armed());
     st.stale_since = static_cast<uint32_t>(kT0);
     st.cal_start_pct = 70;
     e.load(st);
     CHECK(e.state().cal_running && e.armed());
+  }
+  // Stored by a build that waited for the next sleep: armed on a gauge that
+  // was already stale. The run starts at load, so the next restart scores it.
+  {
+    ScaleBatteryState st;
+    st.have_live = true;
+    st.live_pct = 35;
+    st.stale_since = static_cast<uint32_t>(kT0);
+    st.last_seen = static_cast<uint32_t>(kT0);
+    st.cal_armed = true;
+    ScaleBatteryEstimate e;
+    e.load(st);
+    CHECK(e.state().cal_running && e.state().cal_start_pct == 35 && !e.dirty());
+    e.on_reading(22, kT0 + 4 * kDay);
+    CHECK(e.calibration_drop_pct() == 13 && e.take_calibration_result() == 3);
+  }
+  // Armed again while an ending is held: the level in hand goes live and the
+  // new arm waits for the next sleep; it does not re-run the old stale period.
+  {
+    ScaleBatteryEstimate e = running_from(60, kT0);
+    e.on_reading(50);
+    e.arm();
+    CHECK(e.armed() && !e.state().cal_running && !e.calibration_end_held());
+    CHECK(e.state().stale_since == 0 && e.state().live_pct == 50);
+  }
+  // A below-start reading with a clock that stepped back behind the stale
+  // stamp measures nothing: too short, never a full drain.
+  {
+    ScaleBatteryEstimate e = running_from(60, kT0);
+    e.on_reading(55, kT0 - kHour);
+    CHECK(e.calibration_drop_pct() == 0);
+    CHECK(e.take_calibration_result() == kCalibrationTooShort);
+  }
+  // Came back charged with no clock, link drop, then a clocked session with
+  // no battery reading at all: that session must not move "last seen", or the
+  // flat-when-last-seen span would grow past the recharge.
+  {
+    ScaleBatteryEstimate e = running_from(40, kT0);  // last seen at kT0 + 1 day
+    e.on_reading(100);                               // recharged, no clock: held
+    e.on_session_end(false, 0);
+    e.on_session_end(false, kT0 + 9 * kDay);         // connected and dropped, nothing read
+    e.on_reading(100, kT0 + 10 * kDay);
+    CHECK(e.calibration_drop_pct() == 40 && e.calibration_hours() == 24);
+  }
+  // While an ending is held the readout shows the real reading in hand, not
+  // the frozen value's estimate.
+  {
+    ScaleBatteryEstimate e = running_from(60, kT0);
+    e.on_reading(6);
+    const ScaleBatteryView v = e.view(0);
+    CHECK(v.valid && v.pct == 6 && !v.estimated);
   }
 
   ScaleBatteryEstimate e;

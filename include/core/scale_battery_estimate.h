@@ -101,7 +101,7 @@ struct ScaleBatteryState {
   uint32_t last_seen = 0;      // Unix s the scale was last seen (session end)
   uint8_t rate = kScaleDrainDefaultPctPerDay;  // the drain setting, %/day
   bool cal_armed = false;      // the user armed a calibration
-  bool cal_running = false;    // armed AND a stale period began after arming
+  bool cal_running = false;    // armed AND measuring a stale period (the gauge is stale)
   uint8_t cal_start_pct = 0;   // last-live % when that stale period began
   int8_t cal_result = kCalibrationNone;  // a finished run not yet offered
   uint8_t cal_drop = 0;        // that run's measured drop, %
@@ -163,17 +163,22 @@ class ScaleBatteryEstimate {
   enum class CalPhase : uint8_t { kIdle, kArmed, kRunning, kEndHeld };
   CalPhase cal_phase() const;
   void go_live(int pct);
+  void go_live_from_run(int pct);  // a restart seen while a run was on: logged
   void start_run();
+  void clear_hold();
+  void end_run();                  // the one place a run stops (flags, hold, grace)
+  void finish_run(int result, int drop, uint16_t hours);  // end_run + a result
   void score_run(int pct, std::time_t now);
   void fail_run_no_clock();
-  void finish_run(int result, int drop, std::time_t span);  // every way out of a run
 
   static constexpr uint8_t kNotHeld = 0xFF;
   ScaleBatteryState s_;
   bool dirty_ = false;
   // RAM only, in the padding after dirty_ (the object stays 24 bytes).
   uint8_t held_pct_ = kNotHeld;  // the ending reading in hand, this session only
-  uint16_t grace_ticks_ = 0;     // on_hold_tick() calls this run has spent held
+  // on_hold_tick() calls this run has spent held; non-zero from the first
+  // held reading on, so it also says "this run has seen the scale restart".
+  uint16_t grace_ticks_ = 0;
 };
 
 // The stored form: a fixed byte layout (never the struct's memory layout).

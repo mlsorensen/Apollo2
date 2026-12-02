@@ -99,6 +99,15 @@ Then, whichever comes first:
   goes on. The next connection's reading holds again, and the grace count
   carries over, so short offline sessions still add up to the failure.
 
+While an ending is held the readout shows the reading in hand, not the frozen
+value's estimate. A run that fails because the scale is put to sleep without
+a clock leaves the gauge live at that level: with no clock a sleep is never
+stamped stale, and the level in hand is the best figure there is. Once a run
+has seen the restart, later session ends no longer move "last seen", which
+the came-back-charged rule uses as the moment the pack ran flat. A stored
+state no phase covers is repaired at load, including "armed on an already
+stale gauge" from a build before v1.5, which starts the run.
+
 A held level never crosses a session, so a run is never scored from a reading
 older than the connection the clock arrived in, and it is never scored as a
 full drain for want of a clock ([why](#ev-no-clock)). The hold costs three
