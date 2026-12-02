@@ -25,7 +25,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 SIZES = [14, 16, 20, 24, 28, 32, 36, 40, 48]  # mirrors font_dp() in widgets.cpp
 CODEPOINT = 0xD8
-BIG = 2048  # measuring size for unhinted advances
+# Measuring size for unhinted advances: the face's units per em, so one pixel
+# is one font unit and the result does not depend on the FreeType version.
+BIG = 1000
 OUT = Path(__file__).resolve().parent.parent / "src" / "ui" / "avg_font.c"
 
 

@@ -160,7 +160,7 @@ static LV_ATTRIBUTE_LARGE_CONST const uint8_t avg_24_bitmap[] = {
 };
 static const lv_font_fmt_txt_glyph_dsc_t avg_24_glyphs[] = {
     {.bitmap_index = 0, .adv_w = 0, .box_w = 0, .box_h = 0, .ofs_x = 0, .ofs_y = 0},
-    {.bitmap_index = 0, .adv_w = 322, .box_w = 20, .box_h = 21, .ofs_x = 0, .ofs_y = -2},
+    {.bitmap_index = 0, .adv_w = 323, .box_w = 20, .box_h = 21, .ofs_x = 0, .ofs_y = -2},
 };
 static const lv_font_fmt_txt_cmap_t avg_24_cmaps[] = {
     {.range_start = 216, .range_length = 1, .glyph_id_start = 1,
