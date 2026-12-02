@@ -409,8 +409,16 @@ void update_home(HomeWidgets& w, const core::MachineSnapshot& state,
 // (not per-sample) scrolling keeps it smooth regardless of the sample rate.
 // `bench` (null = none) feeds the bench series; the sweep runs while EITHER
 // scale is connected.
+// `hold` = the graph is paused (issue #16): everything is recorded as live but
+// nothing on screen changes; flow_graph_resume() repaints from the rings.
 void flow_graph_tick(HomeWidgets& w, const core::ScaleSnapshot& scale,
-                     const core::ScaleSnapshot* bench = nullptr);
+                     const core::ScaleSnapshot* bench = nullptr, bool hold = false);
+// End a pause: repaint the live sweep from its rings (the paused stretch
+// included) at a freshly fitted scale. A no-op while a shot plot is up.
+void flow_graph_resume(HomeWidgets& w);
+// The amber PAUSED pill beside the x-axis caption, shown for a pause. It is a
+// child of that label, created and deleted here: no widget pointer is kept.
+void set_flow_paused_hint(HomeWidgets& w, bool on);
 
 // Flip the graph between flow rate (g/s) and weight (g). Both quantities are kept
 // per column, so the existing trace is re-scaled and redrawn in the new unit rather

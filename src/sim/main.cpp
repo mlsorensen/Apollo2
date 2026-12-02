@@ -88,7 +88,7 @@ bool render(core::IMachine& machine, core::IProvisioner& provisioner,
             int schedule_day = -1, core::ISchedule* schedule = nullptr,
             bool welcome_modal = false, int standby_timer_s = -1,
             core::IScale* bench = nullptr, int bench_pose = 0, int dose_pose = 0,
-            int settings_scroll_y = 0) {
+            int settings_scroll_y = 0, bool graph_paused = false) {
   std::filesystem::path p(out_path);
   if (p.has_parent_path()) std::filesystem::create_directories(p.parent_path());
 
@@ -107,6 +107,7 @@ bool render(core::IMachine& machine, core::IProvisioner& provisioner,
   if (bench_pose == 1) app.show_bench_side(true);
   if (bench_pose == 2) app.open_save_scale_modal(0);
   if (dose_pose != 0) app.pose_dose(dose_pose);  // Record block / dose chip states
+  if (graph_paused) app.pose_graph_pause();      // the PAUSED pill by the caption
   if (settings_section >= 0) app.select_settings_section(settings_section);
   if (settings_section >= 0 && settings_scroll_y > 0)
     app.scroll_settings_section(settings_section, settings_scroll_y);  // long pages: 2nd shot
@@ -190,13 +191,14 @@ int main() {
                bool toast = false, bool join_modal = false, bool screensaver = false,
                bool update_modal = false, int backup_modal = 0, int schedule_day = -1,
                bool welcome_modal = false, int standby_timer_s = -1, int bench_pose = 0,
-               int dose_pose = 0, int settings_scroll_y = 0) {
+               int dose_pose = 0, int settings_scroll_y = 0, bool graph_paused = false) {
     return render(machine, provisioner, battery, disp, clock, history, scale,
                   scale_provisioner, brew, network, shots, s, path, tab, sec, modal, theme,
                   stats, clean_lock, shot_id, history_ym, backflush, log_modal,
                   unwired_midshot_ms, toast, join_modal, screensaver, update_modal,
                   &updates, &backup, backup_modal, schedule_day, &schedule, welcome_modal,
-                  standby_timer_s, &bench, bench_pose, dose_pose, settings_scroll_y);
+                  standby_timer_s, &bench, bench_pose, dose_pose, settings_scroll_y,
+                  graph_paused);
   };
   bool ok = true;
   ok &= r({800, 480}, "renders/home_800x480.png");
@@ -212,7 +214,11 @@ int main() {
   // Scrolling strip-chart graph (the non-default style; scope is the default).
   disp.set_scope_graph(false);
   ok &= r({800, 480}, "renders/home_scroll_800x480.png");
+  // The live graph paused by a tap (issue #16): the pill sits between the age ticks.
+  ok &= r({800, 480}, "renders/home_paused_scroll_800x480.png", 0, -1, false, 0, -1, false, -1, 0, false, false, 0, false, false, false, false, 0, -1, false, -1, 0, 0, 0, true);
   disp.set_scope_graph(true);
+  // ... and right of the "N s window" caption in the default sweep style.
+  ok &= r({800, 480}, "renders/home_paused_800x480.png", 0, -1, false, 0, -1, false, -1, 0, false, false, 0, false, false, false, false, 0, -1, false, -1, 0, 0, 0, true);
   // Sleeping Umbra: a sleep-capable scale with its link switched off shows the
   // SCALE card as "Sleeping" (muted dot) with Connect armed to wake it.
   scale.set_umbra(true);
@@ -360,6 +366,8 @@ int main() {
   disp.set_bench_home_style(1);
   ok &= r({800, 480}, "renders/home_bench_beside_800x480.png", 0, -1, false, 0, -1,
           false, -1, 0, false, false, 0, false, false, false, false, 0, -1, false, -1, 0, 5);
+  // Paused on the narrow graph beside the bench card: the pill must fit.
+  ok &= r({800, 480}, "renders/home_paused_beside_800x480.png", 0, -1, false, 0, -1, false, -1, 0, false, false, 0, false, false, false, false, 0, -1, false, -1, 0, 0, 0, true);
   ok &= r({1280, 800, 1.6f}, "renders/home_bench_beside_1280x800.png", 0, -1, false, 0,
           -1, false, -1, 0, false, false, 0, false, false, false, false, 0, -1, false, -1, 0, 5);
   disp.set_bench_home_style(0);

@@ -98,6 +98,10 @@ class App {
   void store_battery_calibration(bool store);
   void poll_battery_calibration();  // a finished run -> the Store / Discard modal
   void toggle_flow_units();    // Home graph unit button (g/s <-> g)
+  // Tap on the live graph: pause it / resume it (issue #16). Released by a
+  // second tap, a shot, the screensaver, or after the Review hold time.
+  void toggle_graph_pause();
+  void pose_graph_pause();     // sim: the paused look
   void start_scan();           // Settings "Scan" button
   void save_scanned(int index);  // a result row in the Settings list
   void forget();               // Settings "Forget" button
@@ -422,6 +426,9 @@ class App {
   bool wifi_portal_shown_ = false;  // WiFi-credential setup modal is open
   uint32_t scale_readout_tick_ = 0;     // paces the shot-timer redraw (~10 Hz)
   float last_weight_g_ = 0.0f;          // last weight drawn (redraw on change only)
+  // lv_tick (forced non-zero) when the user paused the live graph; 0 = live.
+  uint32_t graph_paused_at_ms_ = 0;
+  void end_graph_pause(const char* why);
   bool last_scale_connected_ = false;
   float last_bench_weight_g_ = 0.0f;    // the bench readout's change detection
   bool last_bench_connected_ = false;

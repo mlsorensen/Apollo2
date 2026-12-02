@@ -12,6 +12,8 @@ the headings as plain lines); leave out a list that would be empty.
 ## Unreleased
 
 ### Features
+- **Tap the graph to pause it.** A tap on the live flow graph holds the trace and legend still so you can look at it; an amber PAUSED tag shows beside the window caption. Tap again to resume. It also resumes after the Review hold time or when a shot starts, redrawn up to the present.
+
 - **Average flow in the shot review.** While a finished shot is frozen for review, the graph legend's g/s shows the shot's average flow (yield over shot time, marked with an average sign) instead of the last reading of the ramp-down. In grams it still shows the final weight.
 
 ### Fixes

@@ -345,6 +345,15 @@ void paint_flow_column(HomeWidgets& w, int x, bool dim) {
   w.flow_prev_y = y;
 }
 
+// Scope mode: blank the gap just ahead of the write head at column c.
+void clear_flow_scope_gap(HomeWidgets& w, int c) {
+  for (int g = 1; g <= kFlowScopeGapPx; ++g) {
+    int gc = c + g;
+    if (gc >= w.flow_w) gc -= w.flow_w;
+    clear_flow_column(w, gc);
+  }
+}
+
 // Redraw the whole plot from the value rings at the current axes — used when
 // an axis rescales or the unit toggles (the pixels already drawn are at the old
 // scale / other unit). Column x maps to screen-x in both styles; in scope mode the
@@ -3264,10 +3273,15 @@ static void flow_smooth_push(HomeWidgets& w, float rw, float rf, float* out_w,
 }
 
 void flow_graph_tick(HomeWidgets& w, const core::ScaleSnapshot& scale,
-                     const core::ScaleSnapshot* bench) {
+                     const core::ScaleSnapshot* bench, bool hold) {
   if (w.flow_canvas == nullptr || w.flow_buf == nullptr || w.flow_weights == nullptr ||
       w.flow_flows == nullptr || w.flow_w <= 0)
     return;
+  // `hold` = the user paused the graph (issue #16): the rings, the cursor and
+  // the rate window keep running exactly as live, but no pixel, label or
+  // legend is touched, so the picture on screen stays put. flow_graph_resume
+  // repaints from the rings, and the trace carries on with the paused stretch
+  // drawn in.
 
   // Both rings are fed whenever their scale is connected, whichever side of
   // the swap card shows — so switching sides reveals the full history, not a
@@ -3281,6 +3295,7 @@ void flow_graph_tick(HomeWidgets& w, const core::ScaleSnapshot& scale,
   // back on show). Only with nothing connected does the plot blank and
   // idle until a scale reconnects.
   if (!esp_on && !bench_on) {
+    if (hold) return;  // keep the held picture; the blanking runs after the release
     if (!w.flow_blanked) {
       reset_flow_graph(w);
       reset_flow_history(w);  // reconnect weights won't relate to these samples
@@ -3345,7 +3360,7 @@ void flow_graph_tick(HomeWidgets& w, const core::ScaleSnapshot& scale,
     if (steps > 0) {
       int px = steps * kFlowStepPx;
       if (px > w.flow_w) px = w.flow_w;
-      for (int y = 0; y < w.flow_h; ++y) {
+      for (int y = 0; !hold && y < w.flow_h; ++y) {
         uint16_t* row = w.flow_buf + static_cast<size_t>(y) * w.flow_stride;
         std::memmove(row, row + px, static_cast<size_t>(w.flow_w - px) * sizeof(uint16_t));
       }
@@ -3360,7 +3375,7 @@ void flow_graph_tick(HomeWidgets& w, const core::ScaleSnapshot& scale,
         w.flow_weights[x] = rw;
         w.flow_flows[x] = rf;
         if (w.bench_weights != nullptr) w.bench_weights[x] = bw;
-        paint_flow_column(w, x, false);
+        if (!hold) paint_flow_column(w, x, false);
       }
     }
   } else {
@@ -3376,6 +3391,7 @@ void flow_graph_tick(HomeWidgets& w, const core::ScaleSnapshot& scale,
         w.flow_weights[c] = rw;
         w.flow_flows[c] = rf;
         if (w.bench_weights != nullptr) w.bench_weights[c] = bw;
+        if (hold) continue;
         if (c == 0) {  // wrapped: age the just-finished sweep to dim, pen up for the new
           redraw_flow_from_ring(w);
           scope_wrapped = true;
@@ -3383,15 +3399,11 @@ void flow_graph_tick(HomeWidgets& w, const core::ScaleSnapshot& scale,
           w.bench_prev_y = -1;
         }
         paint_flow_column(w, c, false);
-        for (int g = 1; g <= kFlowScopeGapPx; ++g) {  // blank gap just ahead of the head
-          int gc = c + g;
-          if (gc >= w.flow_w) gc -= w.flow_w;
-          clear_flow_column(w, gc);
-        }
+        clear_flow_scope_gap(w, c);  // blank gap just ahead of the head
       }
     }
   }
-  if (steps == 0) return;
+  if (steps == 0 || hold) return;
   // The legend's live values follow the plot's steps on both paths (the
   // scope branch used to be left out).
   w.legend_g = flow_gap(rw) ? -1.0f : rw;
@@ -3437,6 +3449,57 @@ void flow_graph_tick(HomeWidgets& w, const core::ScaleSnapshot& scale,
 
 // Re-fit the axis to the active ring's peak and repaint — after a mode change
 // (the unit toggle, the ESPRESSO | BENCH switch).
+static void refit_flow_axis(HomeWidgets& w);
+
+void flow_graph_resume(HomeWidgets& w) {
+  if (w.flow_canvas == nullptr || w.flow_buf == nullptr || w.flow_weights == nullptr ||
+      w.flow_flows == nullptr || w.flow_shot_plot)
+    return;
+  // The rings ran on while the picture was held: repaint all of it at a
+  // freshly fitted scale. The next tick writes the legend and carries on.
+  if (w.bench_overlay && w.bench_weights != nullptr && w.flow_mode != 2)
+    w.bench_ymax = flow_nice_max(2, ring_peak(w.bench_weights, w.flow_w));
+  refit_flow_axis(w);
+  if (w.flow_scope_mode && !w.flow_blanked) clear_flow_scope_gap(w, w.flow_cursor);
+}
+
+void set_flow_paused_hint(HomeWidgets& w, bool on) {
+  // The pill hangs off whichever x-axis label the sweep style shows: right of
+  // the "N s window" caption (scope), or in the free middle of the age ticks
+  // (scroll). It is a child of that label, created for the pause and deleted
+  // after it, so nothing in the card moves and no widget pointer is kept.
+  lv_obj_t* hosts[] = {w.flow_xspan_label, w.flow_xlabels[1]};
+  for (lv_obj_t* h : hosts) {
+    if (h == nullptr) continue;
+    while (lv_obj_get_child_count(h) > 0) lv_obj_delete(lv_obj_get_child(h, 0));
+    lv_obj_remove_flag(h, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
+  }
+  if (!on) return;
+  lv_obj_t* host = w.flow_scope_mode ? w.flow_xspan_label : w.flow_xlabels[1];
+  if (host == nullptr) return;
+  lv_obj_add_flag(host, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
+  lv_obj_t* pill = lv_label_create(host);
+  lv_label_set_text(pill, "PAUSED");
+  lv_obj_set_style_text_font(pill, ui::font_dp(14), 0);
+  lv_obj_set_style_text_color(pill, lv_color_hex(ui::theme::bg()), 0);
+  lv_obj_set_style_bg_color(pill, lv_color_hex(ui::theme::warn()), 0);
+  lv_obj_set_style_bg_opa(pill, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(pill, LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_pad_hor(pill, ui::dp(7), 0);
+  lv_obj_add_flag(pill, LV_OBJ_FLAG_IGNORE_LAYOUT);
+  lv_obj_remove_flag(pill, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_update_layout(host);  // the offsets below need both real widths
+  if (w.flow_scope_mode) {
+    // Right of the caption's text (an OUT_ align is not honoured for a child).
+    lv_obj_align(pill, LV_ALIGN_LEFT_MID, lv_obj_get_width(host) + ui::dp(8), 0);
+  } else {
+    // Centre it between the 1/3 and 2/3 ticks: half a tick spacing right of
+    // this label's left edge (the label sits dp(12) left of its tick).
+    lv_obj_align(pill, LV_ALIGN_LEFT_MID,
+                 ui::dp(12) + w.flow_w / 6 - lv_obj_get_width(pill) / 2, 0);
+  }
+}
+
 static void refit_flow_axis(HomeWidgets& w) {
   if (w.flow_blanked) {
     w.flow_ymax = flow_default_max(w.flow_mode);

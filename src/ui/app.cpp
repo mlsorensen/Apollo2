@@ -93,6 +93,10 @@ void on_flow_unit_clicked(lv_event_t* e) {
   static_cast<ui::App*>(lv_event_get_user_data(e))->toggle_flow_units();
 }
 
+void on_flow_graph_clicked(lv_event_t* e) {
+  static_cast<ui::App*>(lv_event_get_user_data(e))->toggle_graph_pause();
+}
+
 void on_scan_clicked(lv_event_t* e) {
   static_cast<ui::App*>(lv_event_get_user_data(e))->start_scan();
 }
@@ -1338,6 +1342,11 @@ void App::build(core::IMachine& machine, core::IProvisioner& provisioner,
     lv_obj_add_event_cb(home_.shot_btn, on_shot_clicked, LV_EVENT_CLICKED, this);
   if (home_.flow_unit_btn != nullptr)
     lv_obj_add_event_cb(home_.flow_unit_btn, on_flow_unit_clicked, LV_EVENT_CLICKED, this);
+  graph_paused_at_ms_ = 0;  // a rebuilt Home starts live (the pill went with the old widgets)
+  if (home_.flow_canvas != nullptr) {
+    lv_obj_add_flag(home_.flow_canvas, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(home_.flow_canvas, on_flow_graph_clicked, LV_EVENT_CLICKED, this);
+  }
   if (home_.bench_block != nullptr)
     lv_obj_add_event_cb(home_.bench_block, on_dose_block_clicked, LV_EVENT_CLICKED, this);
   if (home_.dose_x_label != nullptr)  // the x is the only control on the chip
@@ -2040,6 +2049,7 @@ void App::set_drop_negative_flow(bool on) {
 
 void App::set_scope_graph(bool on) {
   if (display_ != nullptr) display_->set_scope_graph(on);  // persist
+  end_graph_pause("sweep style");
   ui::set_flow_scope_mode(home_, on);  // apply + reset the plot to the new style
 }
 
@@ -2285,6 +2295,7 @@ void App::toggle_bench_connection() {
 }
 
 void App::show_bench_side(bool bench) {
+  end_graph_pause("scale side");  // the switch repaints from the live rings
   // The shot plot owns the graph from a shot's start through its review:
   // the BENCH side waits (update_home greys its pill meanwhile).
   if (bench && brew_ != nullptr && brew_->snapshot().phase != core::ShotPhase::kIdle) return;
@@ -3034,7 +3045,38 @@ void App::set_wired_paddle(bool on) {
   refresh();
 }
 
-void App::toggle_flow_units() { ui::toggle_flow_mode(home_); }
+void App::toggle_flow_units() {
+  end_graph_pause("unit switch");  // the switch repaints from the live rings
+  ui::toggle_flow_mode(home_);
+}
+
+// Pause the live graph to look at it. Only the live sweep pauses: a shot plot
+// and its review have their own freeze, and an empty grid has nothing to hold.
+void App::toggle_graph_pause() {
+  if (graph_paused_at_ms_ != 0) {
+    end_graph_pause("tap");
+    return;
+  }
+  if (home_.flow_canvas == nullptr || home_.flow_shot_plot || home_.flow_blanked) return;
+  if (brew_ != nullptr && brew_->snapshot().phase != core::ShotPhase::kIdle) return;
+  graph_paused_at_ms_ = lv_tick_get() | 1u;  // 0 means live
+  ui::set_flow_paused_hint(home_, true);
+  ui::play_button_press();
+  core::logf("graph: paused\n");
+}
+
+void App::end_graph_pause(const char* why) {
+  if (graph_paused_at_ms_ == 0) return;
+  graph_paused_at_ms_ = 0;
+  ui::set_flow_paused_hint(home_, false);
+  ui::flow_graph_resume(home_);
+  core::logf("graph: resumed (%s)\n", why);
+}
+
+void App::pose_graph_pause() {
+  graph_paused_at_ms_ = lv_tick_get() | 1u;
+  ui::set_flow_paused_hint(home_, true);
+}
 
 void App::show_toast(const char* msg) {
   dismiss_toast();
@@ -3139,6 +3181,10 @@ void App::pump_scale_chart() {
   core::BrewSnapshot bsnap{};
   if (have_brew) {
     bsnap = brew_->snapshot();
+    // A user pause never outlives the live sweep: a shot (started or
+    // detected) takes the graph back at once, before the shot plot begins.
+    if (graph_paused_at_ms_ != 0 && bsnap.phase != core::ShotPhase::kIdle)
+      end_graph_pause("shot");
     // A paddle flip swallowed during review: point the user at the Reset
     // button (the flip did NOT start the machine — see BrewController).
     if (bsnap.review_reject_seq != brew_reject_seen_) {
@@ -3290,6 +3336,16 @@ void App::pump_scale_chart() {
       graph_frozen = true;
     }
   }
+  // The pause also ends on its own: after the Review hold time (one setting
+  // for both freezes), or when the idle screen comes up.
+  if (graph_paused_at_ms_ != 0) {
+    if (screensaver_on_) {
+      end_graph_pause("idle screen");
+    } else if (lv_tick_get() - graph_paused_at_ms_ >=
+               static_cast<uint32_t>(settings_.review_hold_s) * 1000u) {
+      end_graph_pause("timeout");
+    }
+  }
   if (!graph_frozen) {
     // Under the screensaver, stop feeding the VISIBLE graph. Measured on the
     // 4.3C: it invalidated a fixed 622x137 band (85K px) EVERY frame while
@@ -3308,7 +3364,8 @@ void App::pump_scale_chart() {
       ui::shot_plot_tick(home_, snap, bench_ != nullptr ? &bench : nullptr);
     } else {
       const core::ScaleSnapshot bench = bench_snapshot();
-      ui::flow_graph_tick(home_, snap, bench_ != nullptr ? &bench : nullptr);
+      ui::flow_graph_tick(home_, snap, bench_ != nullptr ? &bench : nullptr,
+                          /*hold=*/graph_paused_at_ms_ != 0);
       if (feed_ring) ui::unwired_ring_tick(home_, snap);
     }
   }

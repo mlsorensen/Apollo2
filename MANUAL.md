@@ -45,7 +45,7 @@ Home
 │                         "In the scale card")*
 ├─ BENCH card — status · WEIGHT (→ Record <dose>) · [Disconnect] · [Tare]
 │                *(bench scale paired; beside the graph, or behind the switch above)*
-└─ Flow graph — legend chip: live g/s ↔ g (espresso) · live bench g
+└─ Flow graph — tap the plot: pause / resume · legend chip: live g/s ↔ g (espresso) · live bench g
                 · dose chip above it: <in> g in → <out> g out · 1:ratio (×  clears)
                 · freezes for review after a shot
 
@@ -318,7 +318,14 @@ Plots the live flow rate (or weight) from the scale.
   graph keeps showing the weight.
 - During a shot the graph restarts and follows the shot, widening its time
   window as the shot runs on (see **Window growth**); when the shot ends it
-  freezes for review (see **Review hold**) and then resumes. While it is
+  freezes for review (see **Review hold**) and then resumes.
+- **Tap the plot to pause it** when you want to look at the trace: the graph
+  and the legend hold still, and an amber **PAUSED** tag appears beside the
+  window caption. Tap again to resume. It also resumes by itself after the
+  **Review hold** time, when a shot starts, or when the idle screen comes up.
+  Nothing is lost: the graph keeps recording underneath and redraws up to the
+  present when it resumes. The weight readout stays live throughout.
+- While a shot's graph is
   frozen, a legend in g/s shows the shot's average flow, marked **Ø**:
   the yield over the shot time, the same figure History keeps.
 - The graph style (oscilloscope sweep vs scrolling) and smoothing are set under
@@ -612,6 +619,7 @@ which is a weight readout with its own Tare (see the BENCH card above).
   it relearns from the next shots.
 - ② **Review hold** *(5–120 s, default 30 s)* — how long a finished shot's frozen
   graph and weight linger before auto‑dismissing. **Reset** dismisses early.
+  A graph paused by a tap resumes after the same time.
 - ③ **Detect lead‑in** *(0–10 s, default 3 s)* — Shot detect mode only. The
   detector notices a shot at the first weight rise, but the shot started
   earlier: you flipped the paddle, then preinfusion water worked through the
