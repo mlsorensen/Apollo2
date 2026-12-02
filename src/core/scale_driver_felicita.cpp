@@ -11,8 +11,11 @@
 // sequence, no keepalive. Protocol per Beanconqueror (felicitaScale.ts),
 // pyfelicita and Acaia_Felicita_ArduinoBLE, which agree on the frame:
 //
-//   18 bytes: [2] sign ('+'/'-')  [3..8] six ASCII digits, centi-units
-//             [9..10] unit (" g" on an Arc; "oz")  [15] battery (raw, not percent)
+//   18 bytes: [2] sign ('+'/'-')  [3..8] six ASCII digits  [9..10] unit
+//             [15] battery (raw, not percent)
+//   Unit " g" (space first, on an Arc): the digits are hundredths of a gram.
+//   Unit "oz": the digits are ten-thousandths of an ounce, in 0.002 oz steps
+//   (frames captured on an Arc, issue #17: a 33.1 g object reads +011680 oz).
 //
 // e.g. an Arc at zero: 01 02 2b 30 30 30 30 30 30 20 67 43 e3 4f 22 8c 0d 0a
 // ([11..14] vary and are undocumented; [16..17] are CR LF).
@@ -30,6 +33,7 @@ namespace {
 constexpr char kUuid[] = "ffe1";  // notify + write
 constexpr uint8_t kCmdTare = 0x54;
 constexpr size_t kFrameLen = 18;
+constexpr float kOzToGrams = 28.3495f;
 
 // Battery byte -> percent. The references disagree (Beanconqueror 129..158,
 // pyfelicita 137..161), and neither matches the scale's own app: on an Arc,
@@ -90,15 +94,16 @@ class FelicitaDriver : public IScaleDriver {
     int pct = (battery_shown_ - kBatteryRawMin) * 100 / (kBatteryRawMax - kBatteryRawMin);
     sink.on_battery(pct < 0 ? 0 : pct > 100 ? 100 : pct);
 
-    // Apollo works in grams only; an ounce frame would read 28x too light.
-    // The unit's padding side isn't consistent across sources (the Arc sends
-    // " g", the references assume "g "), so look for the 'o' of "oz".
-    if (d[9] == 'o' || d[10] == 'o') {
-      ounces_.store(true);
-      return;
-    }
-    const int sign = (d[2] == '-') ? -1 : 1;
-    sink.on_weight(sign * static_cast<float>(raw) / 100.0f);  // last: bumps seq
+    // Apollo works in grams only, so an ounce frame is converted (as the
+    // Acaia driver does for an ounce-mode Lunar). The gram unit's padding side
+    // isn't consistent across sources (the Arc sends " g", the references
+    // assume "g "), so look for the 'o' of "oz".
+    const bool oz = (d[9] == 'o' || d[10] == 'o');
+    ounces_.store(oz);
+    const float sign = (d[2] == '-') ? -1.0f : 1.0f;
+    const float grams = oz ? static_cast<float>(raw) / 10000.0f * kOzToGrams
+                           : static_cast<float>(raw) / 100.0f;
+    sink.on_weight(sign * grams);  // last: bumps seq
   }
 
   uint32_t first_weight_ms() const override { return 0; }  // own stream timeout below
@@ -121,9 +126,11 @@ class FelicitaDriver : public IScaleDriver {
       battery_logged_ = batt;
       logf("FelicitaDriver: battery raw %d\n", batt);
     }
-    if (ounces_.load() && !ounces_logged_) {
-      ounces_logged_ = true;
-      logf("FelicitaDriver: scale is in ounces — switch it to grams\n");
+    const bool oz = ounces_.load();
+    if (oz != ounces_logged_) {
+      ounces_logged_ = oz;
+      logf(oz ? "FelicitaDriver: scale is in ounces - converting to grams\n"
+              : "FelicitaDriver: scale is back in grams\n");
     }
     if (now_ms() - last_rx_ms_.load() > kStreamDeadMs) {
       logf("FelicitaDriver: stream silent — reconnecting\n");

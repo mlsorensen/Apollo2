@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** radio
-- **First decided:** 2026-08-20 · **Last changed:** 2026-11-19
+- **First decided:** 2026-08-20 · **Last changed:** 2026-12-02
 - **Boards:** all
 
 ## Context
@@ -63,7 +63,7 @@ for display (index != wire value).
 | Acaia Umbra | Beep On/Off; Auto sleep Off/1/5/10/30 min (wire 0/7/1/2/3) | status frame payload[2] sleep, [3] beep; the wire's power-off values 4/5/6 are deliberately not offered |
 | Acaia Lunar/Pyxis | Beep Off/1/2/3 (a volume); Auto-off Off/5/10/20/30/60; Unit g/oz; Mode (read-only) | 2 s status poll; sound id 5, sleep id 1, unit id 0; no mode write exists |
 | Varia Aku | none | weight, tare, battery only; the page says "No device settings available for this scale" (62218cc, 2026-11-04) |
-| Felicita Arc | none | one characteristic FFE1 for notify and write; 18-byte ASCII frame (sign, six centigram digits, unit, raw battery at [15]); tare is the byte `0x54`; the beep is a blind toggle (`0x42`) with no readback, so it cannot be a row; the on-scale modes are left alone |
+| Felicita Arc | none | one characteristic FFE1 for notify and write; 18-byte ASCII frame (sign, six digits, unit, raw battery at [15]); the digits are hundredths of a gram with unit `" g"` and ten-thousandths of an ounce with unit `"oz"`, and the driver converts ounce frames to grams (frames captured on an Arc, issue #17; `make test-felicita` replays them); tare is the byte `0x54`; the beep is a blind toggle (`0x42`) with no readback, so it cannot be a row; the on-scale modes are left alone |
 
 ### Evidence
 
@@ -100,6 +100,7 @@ the 4 s grace window comes from that (601e9b9).
 - 2026-10-17: Umbra Unit row removed (see the units record).
 - 2026-11-04: Aku's empty page replaced by an explanatory line (62218cc).
 - 2026-11-19: Felicita Arc driver, a community contribution (issue #14, 1b20fdd + 6b94f2f): no rows. Tested by its contributor on an Arc with a P4-4.3; we have no unit on the bench. Ounce frames are dropped, not converted (issue #17).
+- 2026-12-02: the Felicita driver converts ounce frames to grams (issue #17), from frames its contributor captured on an Arc; still no unit on our bench, so the proof is the host test. A dropped ounce frame had left the last gram reading on screen as if live.
 
 ### Sources
 

@@ -34,6 +34,7 @@
 #   make test-dose          host check of the dose tracker (plain g++, <1 s)
 #   make test-chime         host check of the ready-chime latch (plain g++, <1 s)
 #   make test-csv           host check of the shot index row format (plain g++, <1 s)
+#   make test-felicita      host check of the Felicita frame decode (plain g++, <1 s)
 #   make docs-img           regenerate the manual's annotated screenshots
 #                           (docs/img/manual/) from the sim renders
 #   make adr-index          regenerate the index in docs/adr/README.md from
@@ -82,7 +83,7 @@ site-vendor:
         build-p4-x-7 build-p4-x-8 build-p4-x-10-1 \
         build-7b build-4-3b build-4-3c build-p4 \
         build-release build-all \
-        webapp site-vendor monitor padsense paddrive sim test-schedule test-battery test-dose test-chime test-csv docs-img adr-index lmtoken lmtoken-release lmtoken-publish clean
+        webapp site-vendor monitor padsense paddrive sim test-schedule test-battery test-dose test-chime test-csv test-felicita docs-img adr-index lmtoken lmtoken-release lmtoken-publish clean
 
 flash: $(WEBAPP_HDR)
 	@tools/flash.sh $(BOARD)
@@ -239,6 +240,13 @@ test-csv:
 	@mkdir -p .pio/build
 	g++ -std=c++20 -Wall -Wextra -Iinclude tools/shot_csv_test.cpp \
 	    -o .pio/build/shot_csv_test && ./.pio/build/shot_csv_test
+
+# The Felicita driver's frame decode, grams and ounces (issue #17): replays
+# frames captured on an Arc, since there is no Felicita on the bench.
+test-felicita:
+	@mkdir -p .pio/build
+	g++ -std=c++20 -Wall -Wextra -Iinclude tools/felicita_test.cpp src/core/scale_driver_felicita.cpp \
+	    -o .pio/build/felicita_test && ./.pio/build/felicita_test
 
 # The brew controller's paddle breaker: replays the dying-pad chatter the
 # X-8 logged on 2026-11-02 against a manual backflush, quick flicks, a trip

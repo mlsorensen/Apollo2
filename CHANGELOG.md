@@ -12,6 +12,7 @@ the headings as plain lines); leave out a list that would be empty.
 ## Unreleased
 
 ### Fixes
+- **A Felicita Arc set to ounces works.** Apollo now converts the Arc's ounce readings to grams, so the scale's unit button no longer matters. Before, an Arc in ounces showed no weight, and one switched mid-session held its last reading, which could leave a brew-by-weight shot waiting.
 - **The update notice leads with the new version.** The headline is now the version on offer ("v1.5.0 is available") with "You have v1.4.0." on a smaller line beneath. Before, both sat on one line and the version you already had was easy to take for the one being offered.
 
 ## v1.4.0

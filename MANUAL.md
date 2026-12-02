@@ -669,10 +669,8 @@ model (a Bookoo Themis's ① **Beep** and ② **Auto‑off** shown above):
   battery only, so the page says *No device settings available for this
   scale*.
 - **Felicita Arc** — none, for the same reason (its beep can only be toggled
-  blind, with nothing to read back). Keep the Arc set to **grams**: unlike a
-  Lunar it isn't converted yet. In ounces Apollo shows no weight — or, if you
-  switch during a session, holds the last gram reading — until the scale is
-  back in grams.
+  blind, with nothing to read back). The Arc's own unit button is free: set
+  to ounces it streams ounces, and Apollo converts them to grams.
 
 **Unit** only changes what the *scale's own display* shows — Apollo always
 works and displays in grams (an oz‑mode Lunar/Pyxis streams ounces over
