@@ -9,6 +9,11 @@ maps — plain ASCII plus `— – → … × ' "` — or they render as empty b
 Each version lists `### Features` first, then `### Fixes` (the device shows
 the headings as plain lines); leave out a list that would be empty.
 
+## Unreleased
+
+### Fixes
+- **The update notice leads with the new version.** The headline is now the version on offer ("v1.5.0 is available") with "You have v1.4.0." on a smaller line beneath. Before, both sat on one line and the version you already had was easy to take for the one being offered.
+
 ## v1.4.0
 
 ### Features

@@ -2779,12 +2779,21 @@ void App::open_update_modal() {
   const core::UpdateInfo info = updates_->info();
   if (info.version.empty()) return;
 
+  // The offered version is the headline; the running one is the subtext
+  // (one line read "X is available - you have Y" and Y was taken for the offer).
+  char title[64];
+  std::snprintf(title, sizeof(title), "%s is available", info.version.c_str());
   char head[128];
   std::snprintf(head, sizeof(head),
-                info.web_flash ? "%s must be installed from a computer - you have v%s."
-                               : "%s is available - you have v%s.",
-                info.version.c_str(), fw::kVersion);
-  lv_obj_t* card = open_modal("Update available", head);
+                info.web_flash ? "You have v%s. This one must be installed from a computer."
+                               : "You have v%s.",
+                fw::kVersion);
+  lv_obj_t* card = open_modal(title, head);
+  // A beta tag on the 2-inch is wider than the card: let the headline wrap.
+  lv_obj_t* headline = lv_obj_get_child(card, 0);
+  lv_obj_set_width(headline, lv_pct(100));
+  lv_label_set_long_mode(headline, LV_LABEL_LONG_WRAP);
+  lv_obj_set_style_text_align(headline, LV_TEXT_ALIGN_CENTER, 0);
 
   // Scrollable release notes, same shell as the diagnostic-log viewer.
   lv_obj_t* box = lv_obj_create(card);
