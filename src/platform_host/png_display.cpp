@@ -44,8 +44,9 @@ bool g_lvgl_inited = false;
 namespace host {
 
 void pin_tick(uint32_t ms) {
+  const uint32_t now = host_tick_ms();
   g_tick_pinned = true;
-  g_tick_pin = ms;
+  g_tick_pin = ms > now ? ms : now;  // never backwards, whatever the caller asks
 }
 
 void unpin_tick() {

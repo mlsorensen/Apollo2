@@ -196,7 +196,8 @@ int test_calibration_ending_without_clock() {
   e.on_reading(60);            // restarted, no clock
   e.on_session_end(true, 0);   // session over, still none
   CHECK(e.calibration_hours() == kCalibrationNoClockHours && e.calibration_drop_pct() == 0);
-  CHECK(e.take_calibration_result() == kCalibrationTooShort);
+  CHECK(e.state().cal_result == kCalibrationTooShort);  // what the blob stores
+  CHECK(e.take_calibration_result() == kCalibrationNoClock);
   CHECK(!e.armed() && !e.state().cal_running);
   e.on_reading(60, kT0 + 21 * kDay);  // the next reading goes live, no run
   CHECK(e.state().stale_since == 0 && e.state().live_pct == 60);

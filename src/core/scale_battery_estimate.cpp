@@ -85,7 +85,10 @@ void ScaleBatteryEstimate::on_reading(int pct, std::time_t now) {
         rate = clamp_rate(static_cast<int>((drop * kSecondsPerDay + span / 2) / span));
       s_.cal_drop = static_cast<uint8_t>(drop < 0 ? 0 : drop);
       const std::time_t hours = span > 0 ? span / 3600 : 0;
-      s_.cal_hours = static_cast<uint16_t>(hours > 65535 ? 65535 : hours);
+      // Capped one short of kCalibrationNoClockHours, which marks a failed run.
+      s_.cal_hours = static_cast<uint16_t>(hours >= kCalibrationNoClockHours
+                                               ? kCalibrationNoClockHours - 1
+                                               : hours);
       core::logf("ScaleBattery: calibration %d%% over %lds -> %d%%/day\n", drop,
                  static_cast<long>(span), rate);
       s_.cal_result = static_cast<int8_t>(rate);
@@ -179,11 +182,14 @@ void ScaleBatteryEstimate::disarm() {
 }
 
 int ScaleBatteryEstimate::take_calibration_result() {
-  const int r = s_.cal_result;
+  int r = s_.cal_result;
   if (r != kCalibrationNone) {
     s_.cal_result = kCalibrationNone;
     dirty_ = true;
   }
+  // The reason travels with the result, so the UI needs no second read.
+  if (r == kCalibrationTooShort && s_.cal_hours == kCalibrationNoClockHours)
+    r = kCalibrationNoClock;
   return r;
 }
 

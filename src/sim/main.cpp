@@ -638,11 +638,13 @@ int main() {
   // Stats tab (tab 2): graph sections + info.
   ok &= r({320, 240}, "renders/stats_brew_320x240.png", 2, -1, false, 0, ui::kStatsBrew);
   ok &= r({800, 480}, "renders/stats_brew_800x480.png", 2, -1, false, 0, ui::kStatsBrew);
-  host::pin_tick(kInfoUptimeMs);  // a fixed Uptime row: the docs image must not churn
+  // Every Stats > Info render sits inside this ONE pin: a fixed Uptime row, so
+  // the manual's image does not churn. One pin only, because the tick must
+  // never go back and a second pin to the same value would rewind it.
+  host::pin_tick(kInfoUptimeMs);
   ok &= r({320, 240}, "renders/stats_info_320x240.png", 2, -1, false, 0, ui::kStatsInfo);
-  host::unpin_tick();
-  host::pin_tick(kInfoUptimeMs);  // a fixed Uptime row: the docs image must not churn
   ok &= r({800, 480}, "renders/stats_info_800x480.png", 2, -1, false, 0, ui::kStatsInfo);
+  ok &= r({1024, 600}, "renders/stats_info_1024x600.png", 2, -1, false, 0, ui::kStatsInfo);
   host::unpin_tick();
   // Log-viewer modal (Info > Diagnostic log): seed the ring with a plausible
   // boot-and-brew trace so the render shows real content with stamps.
@@ -662,9 +664,6 @@ int main() {
           false, -1, 0, false, true);
   ok &= r({1024, 600}, "renders/stats_brew_1024x600.png", 2, -1, false, 0, ui::kStatsBrew);
   ok &= r({1024, 600}, "renders/stats_boiler_1024x600.png", 2, -1, false, 0, ui::kStatsBoiler);
-  host::pin_tick(kInfoUptimeMs);  // a fixed Uptime row: the docs image must not churn
-  ok &= r({1024, 600}, "renders/stats_info_1024x600.png", 2, -1, false, 0, ui::kStatsInfo);
-  host::unpin_tick();
 
   // Shot history (Stats > History): metrics + filters + list, the guidance
   // card (no SD), and the full-screen shot-card modal.

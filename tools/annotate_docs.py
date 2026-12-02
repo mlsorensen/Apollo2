@@ -100,7 +100,11 @@ def main():
     ok = True
     for entry in entries:
         ok &= annotate(entry, font)
-    print(f"  {len(entries)} images checked; only those listed above changed")
+    if ok:
+        print(f"  {len(entries)} images checked; only those listed above changed")
+    else:
+        print("  FAILED for the entries reported above; their images were not checked",
+              file=sys.stderr)
     sys.exit(0 if ok else 1)
 
 

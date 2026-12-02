@@ -65,6 +65,10 @@ constexpr int kScaleDrainMaxPctPerDay = 30;
 // take_calibration_result(): none due / due but unmeasurable / 1..30 %/day.
 constexpr int kCalibrationNone = -1;
 constexpr int kCalibrationTooShort = 0;
+// Handed out by take_calibration_result() only, never stored: a run that
+// failed because no clock was available to time its ending reading. In the
+// state it is kCalibrationTooShort with cal_hours = kCalibrationNoClockHours.
+constexpr int kCalibrationNoClock = -2;
 // Guard rails for a run ended by a restart reading: anything shorter, or a
 // smaller drop, is quantisation noise on a whole-percent gauge.
 // cal_hours of a run that failed because no clock was available to time the
@@ -124,7 +128,8 @@ class ScaleBatteryEstimate {
   void disarm();
   bool armed() const { return s_.cal_armed; }
   // A finished run's result, handed out once: kCalibrationNone,
-  // kCalibrationTooShort, or the measured rate (1..30 %/day, clamped). The
+  // kCalibrationTooShort, kCalibrationNoClock, or the measured rate (1..30
+  // %/day, clamped). The
   // measurement behind it stays readable until the next arm().
   int take_calibration_result();
   int calibration_drop_pct() const { return s_.cal_drop; }

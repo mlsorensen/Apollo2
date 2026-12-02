@@ -2366,9 +2366,8 @@ void App::poll_battery_calibration() {
     if (sc == nullptr) continue;
     const int rate = sc->take_battery_calibration_result();
     if (rate == core::kCalibrationNone) continue;
-    if (rate == core::kCalibrationTooShort) {  // under 12 h, under 3 %, or no clock
-      const bool no_clock =
-          sc->battery_info().cal_hours == core::kCalibrationNoClockHours;
+    if (rate == core::kCalibrationTooShort || rate == core::kCalibrationNoClock) {
+      const bool no_clock = rate == core::kCalibrationNoClock;
       lv_obj_t* card = open_modal(
           "Calibration incomplete",
           no_clock
