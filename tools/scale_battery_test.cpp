@@ -164,9 +164,9 @@ int test_calibration() {
   return 0;
 }
 
-int test_calibration_full_drain_without_clock() {
-  // The same run, but the ending reading comes with no trusted clock (or at
-  // or above the start): the pack is taken to have died when last seen.
+int test_calibration_ending_without_clock() {
+  // The ending reading comes with no trusted clock: it is held back, and the
+  // gauge stays stale, until a reading arrives with a clock.
   ScaleBatteryEstimate e;
   e.on_reading(100);
   e.arm();
@@ -175,10 +175,51 @@ int test_calibration_full_drain_without_clock() {
     e.on_reading(100);
     e.on_session_end(true, kT0 + d * kDay);
   }
-  e.on_reading(28);  // now = 0
-  CHECK(e.state().cal_result == 8);  // 100 % / 12 days = 8.3
-  CHECK(e.calibration_drop_pct() == 100 && e.calibration_hours() == 12 * 24);
-  CHECK(e.take_calibration_result() == 8);
+  e.on_reading(28);  // now = 0: NTP late
+  CHECK(e.take_calibration_result() == kCalibrationNone);
+  CHECK(e.armed() && e.state().cal_running && e.state().stale_since != 0);
+  CHECK(e.state().live_pct == 100);
+  e.on_reading(28);  // still no clock
+  CHECK(e.take_calibration_result() == kCalibrationNone);
+  e.on_reading(28, kT0 + 15 * kDay);  // the clock synced: scored as usual
+  CHECK(e.calibration_drop_pct() == 72 && e.calibration_hours() == 15 * 24);
+  CHECK(e.take_calibration_result() == 5);
+  CHECK(!e.armed() && e.state().stale_since == 0 && e.state().live_pct == 28);
+
+  // Fully offline: the session ends still without a clock. The run fails;
+  // it is never scored as a full drain.
+  e.on_reading(100, kT0 + 16 * kDay);
+  e.arm();
+  e.on_session_end(true, kT0 + 16 * kDay);
+  e.on_reading(100);
+  e.on_session_end(true, kT0 + 20 * kDay);
+  e.on_reading(60);            // restarted, no clock
+  e.on_session_end(true, 0);   // session over, still none
+  CHECK(e.calibration_hours() == kCalibrationNoClockHours && e.calibration_drop_pct() == 0);
+  CHECK(e.take_calibration_result() == kCalibrationTooShort);
+  CHECK(!e.armed() && !e.state().cal_running);
+  e.on_reading(60, kT0 + 21 * kDay);  // the next reading goes live, no run
+  CHECK(e.state().stale_since == 0 && e.state().live_pct == 60);
+  CHECK(e.take_calibration_result() == kCalibrationNone);
+
+  // A session that ends WITH a clock after a held reading keeps the run: the
+  // next reading ends it.
+  e.arm();
+  e.on_session_end(true, kT0 + 22 * kDay);
+  e.on_reading(50);
+  e.on_session_end(false, kT0 + 23 * kDay);
+  CHECK(e.armed() && e.state().cal_running);
+  e.on_reading(50, kT0 + 24 * kDay);
+  CHECK(e.calibration_drop_pct() == 10 && e.take_calibration_result() == 5);
+
+  // Cancel while a reading is held: nothing fails later.
+  e.arm();
+  e.on_session_end(true, kT0 + 25 * kDay);
+  e.on_reading(40);
+  e.disarm();
+  e.on_session_end(true, 0);
+  CHECK(e.take_calibration_result() == kCalibrationNone);
+  e.on_reading(100, kT0 + 26 * kDay);
   // Armed at 80 and came back charged to 100: the reading is above the
   // start, so the pack is taken to have died when last seen: 80 % / 10 days.
   e.on_reading(80);
@@ -318,10 +359,10 @@ int test_calibration_old_tail() {
     e.on_reading(100);
     e.on_session_end(true, kT0 + d * kDay);
   }
-  e.on_reading(28);
-  CHECK(e.state().cal_result == 8);  // pending, so a reboot keeps it
+  e.on_reading(28, kT0 + 15 * kDay);
+  CHECK(e.state().cal_result == 5);  // pending, so a reboot keeps it
   e.take_dirty();
-  CHECK(e.take_calibration_result() == 8);  // 100 % / 12 days = 8.3
+  CHECK(e.take_calibration_result() == 5);  // 72 % / 15 days = 4.8
   CHECK(e.take_dirty());                    // handing it out is persisted
   CHECK(e.take_calibration_result() == kCalibrationNone);  // once
   CHECK(!e.armed() && !e.state().cal_running);
@@ -334,7 +375,7 @@ int test_calibration_too_short_is_reported() {
   e.on_reading(100);
   e.arm();
   e.on_session_end(true, kT0);
-  e.on_reading(30);
+  e.on_reading(30, kT0 + kHour);
   CHECK(e.take_calibration_result() == kCalibrationTooShort);
   CHECK(!e.armed());
   // A clock that went backwards reads the same way.
@@ -344,7 +385,7 @@ int test_calibration_too_short_is_reported() {
   ScaleBatteryState s = e.state();
   s.last_seen = static_cast<uint32_t>(kT0);
   e.load(s);
-  e.on_reading(40);
+  e.on_reading(40, kT0);
   CHECK(e.take_calibration_result() == kCalibrationTooShort);
   return 0;
 }
@@ -372,7 +413,7 @@ int test_calibration_armed_while_stale_starts_at_once() {
   e.on_reading(90);
   e.on_session_end(true, kT0 + 10 * kDay);
   e.arm();
-  e.on_reading(100);
+  e.on_reading(100, kT0 + 10 * kDay + kHour);
   CHECK(e.take_calibration_result() == kCalibrationTooShort);
   // Armed while live still waits for the sleep.
   e.arm();
@@ -388,7 +429,7 @@ int test_calibration_clamped_and_disarm() {
   e.arm();
   e.on_session_end(true, kT0);
   e.on_session_end(true, kT0 + kHour);  // charged an hour later: too short now
-  e.on_reading(50);
+  e.on_reading(50, kT0 + 2 * kHour);
   CHECK(e.take_calibration_result() == kCalibrationTooShort);
   // A long run that would compute above the range is clamped.
   e.on_reading(100);
@@ -466,7 +507,7 @@ int main() {
       test_changed_value_goes_live,
       test_no_clock,
       test_calibration,
-      test_calibration_full_drain_without_clock,
+      test_calibration_ending_without_clock,
       test_calibration_from_restart_reading,
       test_calibration_guard_rails,
       test_calibration_flicker_above_start_is_not_a_charge,

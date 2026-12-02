@@ -267,8 +267,11 @@ void update_flow_legend(HomeWidgets& w) {
   const bool bench_active = w.flow_mode == 2;
   char v1[16], v2[16];
   const float v = bench_active ? w.legend_bench_g : (w.flow_mode == 1 ? w.legend_g : w.legend_gps);
+  // Frozen review in g/s: the value is the shot's average (set_review_avg_flow)
+  // and carries the average sign. shot_exact_fit marks the frozen plot.
+  const bool review_avg = w.flow_mode == 0 && w.flow_shot_plot && w.shot_exact_fit;
   if (v < 0.0f) std::snprintf(v1, sizeof(v1), "--");
-  else std::snprintf(v1, sizeof(v1), "%.1f", static_cast<double>(v));
+  else std::snprintf(v1, sizeof(v1), review_avg ? "\xC3\x98 %.1f" : "%.1f", static_cast<double>(v));
   const lv_font_t* font = lv_obj_get_style_text_font(w.flow_value_label, LV_PART_MAIN);
   int32_t width = shaped_width(font, v1);
   const int32_t floor1 = shaped_width(font, w.flow_mode == 0 ? "88.8" : "888.8");
@@ -285,10 +288,7 @@ void update_flow_legend(HomeWidgets& w) {
   }
   set_width_if_changed(w.flow_value_label, width);
   ui::set_text(w.flow_value_label, v1);
-  // Frozen review in g/s: the value is the shot's average (set_review_avg_flow),
-  // and the unit says so. shot_exact_fit marks the frozen plot.
-  const bool review_avg = w.flow_mode == 0 && w.flow_shot_plot && w.shot_exact_fit;
-  ui::set_text(w.flow_unit_label, review_avg ? "g/s avg" : flow_unit(w.flow_mode));
+  ui::set_text(w.flow_unit_label, flow_unit(w.flow_mode));
   if (w.flow_legend_dot != nullptr)
     ui::set_bg_color(w.flow_legend_dot,
                      bench_active ? ui::theme::bench() : ui::theme::accent());
@@ -589,6 +589,8 @@ void populate_flow_graph(lv_obj_t* card, HomeWidgets& out) {
   };
   out.flow_legend_dot = make_dot(entry1, ui::dp(10), ui::theme::accent());
   legend_labels(entry1, out.flow_value_label, out.flow_unit_label);
+  // The espresso row's value can carry the average sign (shot review).
+  lv_obj_set_style_text_font(out.flow_value_label, ui::font_avg_dp(20), 0);
   out.flow_unit_btn = btn;
   if (out.bench_overlay) {
     lv_obj_t* entry2 = lv_obj_create(btn);
@@ -2902,6 +2904,11 @@ void end_shot_plot(HomeWidgets& w) {
   w.flow_shot_plot = false;
   w.shot_exact_fit = false;
   reset_flow_graph(w);  // back to the live sweep on a fresh grid
+  // The review's frozen values (the average flow, the final weight) end with
+  // it: "--" until the live feed writes the next reading, which never comes
+  // if the scale went away during the review.
+  w.legend_gps = w.legend_g = -1.0f;
+  update_flow_legend(w);
   if (w.flow_xspan_label != nullptr)
     lv_label_set_text_fmt(w.flow_xspan_label, "%d s window", w.flow_win_s);
   apply_flow_xaxis_labels(w);  // restore the labels for the active sweep style
@@ -3156,6 +3163,9 @@ void review_shot_plot(HomeWidgets& w, uint32_t t_start, uint32_t t_end,
 }
 
 void set_review_avg_flow(HomeWidgets& w, float gps) {
+  // Only on the frozen shot plot: without it the legend would show an average
+  // with nothing marking it as one.
+  if (!w.flow_shot_plot || !w.shot_exact_fit) return;
   w.legend_gps = gps < 0.0f ? -1.0f : gps;
   update_flow_legend(w);
 }

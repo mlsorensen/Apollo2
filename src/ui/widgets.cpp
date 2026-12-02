@@ -35,6 +35,24 @@ lv_obj_t* make_button(lv_obj_t* parent) {
   return btn;
 }
 
+extern "C" {
+extern const lv_font_t apollo_font_avg_14, apollo_font_avg_16, apollo_font_avg_20,
+    apollo_font_avg_24, apollo_font_avg_28, apollo_font_avg_32, apollo_font_avg_36,
+    apollo_font_avg_40, apollo_font_avg_48;
+}
+
+const lv_font_t* font_avg_dp(int px) {
+  const lv_font_t* base = font_dp(px);
+  static const lv_font_t* const kAvg[] = {
+      &apollo_font_avg_14, &apollo_font_avg_16, &apollo_font_avg_20,
+      &apollo_font_avg_24, &apollo_font_avg_28, &apollo_font_avg_32,
+      &apollo_font_avg_36, &apollo_font_avg_40, &apollo_font_avg_48,
+  };
+  for (const lv_font_t* f : kAvg)
+    if (f->fallback == base) return f;
+  return base;
+}
+
 const lv_font_t* font_dp(int px) {
   struct Face {
     int size;

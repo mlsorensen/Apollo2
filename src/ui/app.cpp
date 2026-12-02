@@ -2335,8 +2335,8 @@ void App::battery_calibration_tapped() {
       "Use the scale as usual. The next day or later, restart it (hold its "
       "button to turn it off and on) or charge it. Apollo measures the drain "
       "up to that restart and offers the result when the scale comes back. "
-      "If the scale has slept since its last restart, the measurement counts "
-      "from that sleep.");
+      "If it has already slept since its last restart, the run counts from "
+      "that sleep.");
   lv_obj_t* row = modal_button_row(card);
   modal_button(row, "Start", ui::theme::accent(), on_cal_arm, this);
   modal_button(row, "Cancel", ui::theme::rail(), on_token_cancel, this);
@@ -2355,12 +2355,18 @@ void App::poll_battery_calibration() {
     if (sc == nullptr) continue;
     const int rate = sc->take_battery_calibration_result();
     if (rate == core::kCalibrationNone) continue;
-    if (rate == core::kCalibrationTooShort) {  // under 12 h, or under 3 %
+    if (rate == core::kCalibrationTooShort) {  // under 12 h, under 3 %, or no clock
+      const bool no_clock =
+          sc->battery_info().cal_hours == core::kCalibrationNoClockHours;
       lv_obj_t* card = open_modal(
           "Calibration incomplete",
-          "The scale used less than 3% of its charge, or ran for under 12 "
-          "hours, which is too little to tell from noise (or it was recharged "
-          "while Apollo was not connected). Start again and leave it longer.");
+          no_clock
+              ? "Apollo had no clock when the scale came back, so the run could "
+                "not be timed. The clock is set over WiFi: check WiFi and Time "
+                "sync, then start again."
+              : "The scale used less than 3% of its charge, or ran for under 12 "
+                "hours, which is too little to tell from noise (or it was recharged "
+                "while Apollo was not connected). Start again and leave it longer.");
       modal_button(modal_button_row(card), "OK", ui::theme::rail(), on_token_cancel, this);
       return;
     }
@@ -2791,11 +2797,6 @@ void App::open_update_modal() {
                                : "You have v%s.",
                 fw::kVersion);
   lv_obj_t* card = open_modal(title, head);
-  // A beta tag on the 2-inch is wider than the card: let the headline wrap.
-  lv_obj_t* headline = lv_obj_get_child(card, 0);
-  lv_obj_set_width(headline, lv_pct(100));
-  lv_label_set_long_mode(headline, LV_LABEL_LONG_WRAP);
-  lv_obj_set_style_text_align(headline, LV_TEXT_ALIGN_CENTER, 0);
 
   // Scrollable release notes, same shell as the diagnostic-log viewer.
   lv_obj_t* box = lv_obj_create(card);
@@ -3109,6 +3110,19 @@ void App::pose_unwired_midshot(uint32_t shot_ms) {
   ui::enter_shot_plot_live(home_, t_lever, 3000, baseline);
 }
 
+namespace {
+// A finished shot's yield and average flow, shared by the review legend and
+// the stored record so the two cannot drift. Wired shots tare at the start
+// (weight_g is already net); unwired shots never tare, so the detector's
+// baseline comes off.
+float shot_yield_g(const core::BrewSnapshot& b, const core::ScaleSnapshot& s) {
+  return s.weight_g - (b.paddle_wired ? 0.0f : b.start_weight_g);
+}
+float shot_avg_gps(float yield_g, uint32_t shot_ms) {
+  return shot_ms > 0 ? yield_g / (static_cast<float>(shot_ms) / 1000.0f) : 0.0f;
+}
+}  // namespace
+
 void App::pump_scale_chart() {
   if (scale_ == nullptr) return;
 
@@ -3244,14 +3258,13 @@ void App::pump_scale_chart() {
       }
       // The legend's g/s becomes the shot's average for the review: the same
       // yield-over-shot-time figure capture_shot_record stores.
-      if (!home_.bench_only) {
-        const float out_g =
-            snap.weight_g - (bsnap.paddle_wired ? 0.0f : bsnap.start_weight_g);
+      // (Shown as "--" where there is nothing to average: no scale, no shot
+      // time, or a cup lifted before the freeze. History keeps its own figure.)
+      if (!home_.bench_only)
         ui::set_review_avg_flow(
             home_, snap.connected && bsnap.shot_ms > 0
-                       ? out_g / (static_cast<float>(bsnap.shot_ms) / 1000.0f)
+                       ? shot_avg_gps(shot_yield_g(bsnap, snap), bsnap.shot_ms)
                        : -1.0f);
-      }
       capture_shot_record(bsnap, snap);  // after the freeze: rings are shot-relative
     }
     // The stop-early flash must not outlive the shot it belongs to: the user
@@ -3440,6 +3453,11 @@ lv_obj_t* App::open_modal_card(const char* title) {
   const bool modal_compact = is_compact(screen_);
   lv_obj_t* t = lv_label_create(card);
   lv_label_set_text(t, title);
+  // Full width, wrapped and centred: a long title (an update's beta tag on
+  // the 2-inch) wraps inside the card instead of running past its edges.
+  lv_obj_set_width(t, lv_pct(100));
+  lv_label_set_long_mode(t, LV_LABEL_LONG_WRAP);
+  lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_text_color(t, lv_color_hex(ui::theme::text()), 0);
   lv_obj_set_style_text_font(t, ui::font_dp(modal_compact ? 20 : 24), 0);
   return card;
@@ -4231,8 +4249,7 @@ void App::capture_shot_record(const core::BrewSnapshot& bsnap,
   // Wired shots tare at start (weight_g is already net); unwired shots never
   // tare, so subtract the detector's untared baseline — same convention as the
   // frozen review readout above.
-  const float final_g =
-      snap.weight_g - (bsnap.paddle_wired ? 0.0f : bsnap.start_weight_g);
+  const float final_g = shot_yield_g(bsnap, snap);
   r.summary.id = 0;  // store-assigned
   r.summary.unix_time = now_unix;
   r.summary.duration_ms = bsnap.shot_ms;
@@ -4240,9 +4257,7 @@ void App::capture_shot_record(const core::BrewSnapshot& bsnap,
   r.summary.target_g =
       bsnap.mode == core::ShotMode::kManual ? 0.0f : bsnap.target_weight_g;
   r.summary.final_g = final_g;
-  r.summary.avg_gps = bsnap.shot_ms > 0
-                          ? final_g / (static_cast<float>(bsnap.shot_ms) / 1000.0f)
-                          : 0.0f;
+  r.summary.avg_gps = shot_avg_gps(final_g, bsnap.shot_ms);
   r.summary.mode = bsnap.mode;
   r.summary.wired = bsnap.paddle_wired;
   r.summary.dose_g = shot_dose_g_;
@@ -5656,7 +5671,9 @@ void App::pose_dose(int pose) {
     shot_dose_g_ = 18.2f;
     if (pose == 4) {
       // The review poses: mark the seeded demo plot as the frozen shot plot so
-      // the legend shows the review's average flow (36.4 g over 27 s).
+      // the legend shows the review's average flow (36.4 g over 27 s). Sim
+      // only, and only valid for a still render: the demo plot is not a real
+      // shot plot, so nothing may pump the graph after this.
       home_.flow_shot_plot = true;
       home_.shot_exact_fit = true;
       ui::set_review_avg_flow(home_, 36.4f / 27.0f);

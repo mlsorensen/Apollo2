@@ -37,6 +37,9 @@
 //     A reading 2 or more ABOVE the start (it came back charged, Apollo slept
 //     through the plug-in) assumes the scale hit 0 % when it was last seen,
 //     as before; one above is gauge flicker, a ~0 drop, never a charge.
+//     With NO clock the ending reading is held back (the gauge stays stale)
+//     until a reading arrives with one; if the session ends still without a
+//     clock the run fails (kCalibrationNoClockHours), never a guessed drain.
 //     Guard rails (owner, 2026-11-13, loosened 2026-11-17): a run shorter
 //     than kCalibrationMinSpanS or a drop under kCalibrationMinDropPct is
 //     noise on an integer gauge and is reported as 0, "too short" — the user
@@ -64,6 +67,9 @@ constexpr int kCalibrationNone = -1;
 constexpr int kCalibrationTooShort = 0;
 // Guard rails for a run ended by a restart reading: anything shorter, or a
 // smaller drop, is quantisation noise on a whole-percent gauge.
+// cal_hours of a run that failed because no clock was available to time the
+// reading that ended it (reported as kCalibrationTooShort; the UI words it).
+constexpr uint16_t kCalibrationNoClockHours = 0xFFFF;
 constexpr long kCalibrationMinSpanS = 12L * 60 * 60;
 constexpr int kCalibrationMinDropPct = 3;
 
@@ -127,6 +133,9 @@ class ScaleBatteryEstimate {
  private:
   ScaleBatteryState s_;
   bool dirty_ = false;
+  // RAM only: a run's ending reading arrived with no clock and is held back
+  // until one syncs or the session ends (sits in the padding after dirty_).
+  bool cal_end_deferred_ = false;
 };
 
 // The stored form: a fixed byte layout (never the struct's memory layout).

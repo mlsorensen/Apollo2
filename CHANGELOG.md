@@ -12,11 +12,12 @@ the headings as plain lines); leave out a list that would be empty.
 ## Unreleased
 
 ### Features
-- **Average flow in the shot review.** While a finished shot is frozen for review, the graph legend's g/s shows the shot's average flow (yield over shot time, marked "g/s avg") instead of the last reading of the ramp-down. In grams it still shows the final weight.
+- **Average flow in the shot review.** While a finished shot is frozen for review, the graph legend's g/s shows the shot's average flow (yield over shot time, marked with an average sign) instead of the last reading of the ramp-down. In grams it still shows the final weight.
 
 ### Fixes
 - **A Felicita Arc set to ounces works.** Apollo now converts the Arc's ounce readings to grams, so the scale's unit button no longer matters. Before, an Arc in ounces showed no weight, and one switched mid-session held its last reading, which could leave a brew-by-weight shot waiting.
 - **An Umbra drain calibration started on a sleeping gauge now runs.** Starting the calibration after the scale has already slept measures from that sleep to the next restart. Before, it silently waited for a restart and another sleep, so the first restart produced no result.
+- **A drain calibration without a clock is no longer guessed.** If the Umbra comes back while Apollo has no clock, Apollo waits for the clock and then measures as usual; with no clock by the time the scale next sleeps or disconnects, it reports the calibration incomplete. Before, it assumed the scale had run flat.
 - **The update notice leads with the new version.** The headline is now the version on offer ("v1.5.0 is available") with "You have v1.4.0." on a smaller line beneath. Before, both sat on one line and the version you already had was easy to take for the one being offered.
 
 ## v1.4.0

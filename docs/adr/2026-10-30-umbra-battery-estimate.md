@@ -29,9 +29,11 @@ stale ones):
 - Estimate while stale = last-live % minus drain rate x days stale, floored
   at 0, fed to the normal low-battery warning and marked `~`.
 - Drain rate is a user setting on the Umbra's Device settings page, with an
-  optional user-armed calibration that measures the next stale period up to
-  the scale's next restart and offers the result; a run under 12 h or under
-  3 % of drop is reported as too short, never guessed at
+  optional user-armed calibration that measures the next stale period (or
+  the current one, when armed while already stale) up to the scale's next
+  restart and offers the result; a run under 12 h or under 3 % of drop, or
+  one whose ending reading could not be timed for want of a clock, is
+  reported as incomplete, never guessed at
   ([how](#dd-calibration), [why not
   auto-learned](#alternatives-and-dead-ends)).
 - Time counts only after a real NTP sync this boot (the schedule's gate); no
@@ -74,6 +76,14 @@ the same). The floors are deliberately low: a user who arms one morning and
 restarts the next must not be sent round again for being minutes short of a
 day, and a 4 %/day Umbra (the bench unit) must complete overnight rather
 than in two and a half days; a 10 % floor rejected a real 9 % / 48 h run.
+With no clock the reading that would end a run is held back and the gauge
+stays stale: the scale repeats its level, so a reading after the clock syncs
+ends the run as usual (NTP landing a few seconds after the Umbra connects is
+the common case). If the session ends still without a clock the run fails,
+reported as incomplete with its own wording (`cal_hours` =
+`kCalibrationNoClockHours`, so the blob layout is unchanged); it is never
+scored as a full drain ([why](#ev-no-clock)). The held state is one RAM-only
+flag in the engine's existing padding.
 The measured drop and hours are persisted with the pending result
 in the blob's former reserved bytes and shown in the Store / Discard modal.
 The ending reading must be fresh: an Umbra that charged for an hour before
@@ -115,6 +125,21 @@ sleeps on its own while Apollo is away, which would freeze the gauge without
 the engine noticing (the second half of issue #18; it needs Apollo powered
 off for over an hour with the Umbra connected).
 
+A known limit of arming into a stale gauge: the engine learns a scale has
+restarted only from a reading that differs, so a scale that slept, restarted
+and still reads the same value is taken as frozen. A run armed then ends at
+the first tick with a 1 % drop and is reported incomplete; arming again
+works, the gauge being live by then. Telling the two apart would need new
+persisted state, which the frozen blob has no room for.
+
+<a id="ev-no-clock"></a>
+No clock at the ending reading (code review of issue #18, 2026-12-02): the
+old rule scored any ending reading without a clock as a full drain, the whole
+start value over the time to the last sighting. A run armed at a frozen 35 %
+that came back at 22 % before the clock synced would have offered a rate from
+35 %, not 13 %. Derived from the code and covered by the host test; not seen
+on the bench.
+
 ### Alternatives and dead ends
 
 - Awake-minutes models and auto-learning from the %-curve: rejected (the
@@ -134,7 +159,7 @@ off for over an hour with the Umbra connected).
 - 2026-11-01: shipped in v1.3.0-beta.1 (9f8379e).
 - 2026-11-13: a run ends at any restart and uses the restart reading when it is below the start; guard rails 24 h / 10 %; drop + hours persisted in the reserved bytes and shown in the modal (issue #12). Before, only a full drain measured and the ending reading was ignored.
 - 2026-11-17: guard rails loosened to 12 h / 3 %: the 24 h / 10 % floors rejected a real 9 % over 48 h run on the bench Umbra (4 %/day) and a morning-to-morning run minutes short of a day.
-- 2026-12-02: a run armed while the gauge is already stale starts at once from that stale period (issue #18, first half); before, it waited for a restart and another sleep.
+- 2026-12-02: a run armed while the gauge is already stale starts at once from that stale period (issue #18, first half); before, it waited for a restart and another sleep. An ending reading with no clock is held until one syncs and fails the run if the session ends without one; before, it was scored as a full drain.
 
 ### Sources
 

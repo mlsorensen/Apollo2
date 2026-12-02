@@ -51,6 +51,19 @@ void ScaleBatteryEstimate::on_reading(int pct, std::time_t now) {
   if (pct == s_.live_pct) return;  // frozen, or a live value that held
   if (s_.stale_since != 0) {
     // A frozen gauge can't change: the scale restarted.
+    if (s_.cal_running && now <= 0) {
+      // The reading that ends a run, with no clock to time it: hold it back.
+      // The scale repeats its level, so a reading after the clock syncs ends
+      // the run properly; a session that ends still without a clock fails it
+      // (on_session_end). Never scored as a full drain.
+      if (!cal_end_deferred_) {
+        cal_end_deferred_ = true;
+        core::logf("ScaleBattery: calibration end held, no clock yet (%d%% -> %d%%)\n",
+                   s_.live_pct, pct);
+      }
+      return;
+    }
+    cal_end_deferred_ = false;
     core::logf("ScaleBattery: live again (%d%% -> %d%%)\n", s_.live_pct, pct);
     if (s_.cal_running) {
       // A reading not clearly above the start is the measurement itself (the
@@ -89,6 +102,19 @@ void ScaleBatteryEstimate::on_reading(int pct, std::time_t now) {
 }
 
 void ScaleBatteryEstimate::on_session_end(bool slept, std::time_t now) {
+  if (cal_end_deferred_) {
+    cal_end_deferred_ = false;
+    if (now <= 0 && s_.cal_running) {
+      // The whole session passed without a clock: the run cannot be timed.
+      core::logf("ScaleBattery: calibration failed, no clock when the scale came back\n");
+      s_.cal_result = kCalibrationTooShort;
+      s_.cal_drop = 0;
+      s_.cal_hours = kCalibrationNoClockHours;
+      s_.cal_armed = false;
+      s_.cal_running = false;
+      dirty_ = true;
+    }
+  }
   if (now <= 0) return;  // no trusted clock: nothing to timestamp
   s_.last_seen = static_cast<uint32_t>(now);
   if (slept && s_.have_live && s_.stale_since == 0) {
@@ -129,6 +155,7 @@ void ScaleBatteryEstimate::arm() {
   s_.cal_result = kCalibrationNone;
   s_.cal_drop = 0;
   s_.cal_hours = 0;
+  cal_end_deferred_ = false;
   // Armed into a gauge that is already frozen: the run starts on the spot,
   // from the stamp and value the stale period already holds. Waiting for the
   // next live -> stale transition would wait for a restart AND another sleep,
@@ -144,6 +171,7 @@ void ScaleBatteryEstimate::arm() {
 }
 
 void ScaleBatteryEstimate::disarm() {
+  cal_end_deferred_ = false;
   if (!s_.cal_armed && !s_.cal_running) return;
   s_.cal_armed = false;
   s_.cal_running = false;

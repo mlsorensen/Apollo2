@@ -35,6 +35,10 @@ lv_obj_t* make_step_button(lv_obj_t* parent, const char* symbol, int size,
 // get the next-larger face automatically. Identity at scale 1.0 for the sizes
 // the UI uses (every design size is in the compiled-in set).
 const lv_font_t* font_dp(int px);
+// The same face as font_dp(px) plus the average sign (U+00D8, "\xC3\x98"),
+// which LVGL's built-in Montserrat lacks: a one-glyph font per size that falls
+// back to the built-in one (src/ui/avg_font.c, tools/gen_avg_font.py).
+const lv_font_t* font_avg_dp(int px);
 
 // Change-detecting setters for the periodic update paths. LVGL's setters
 // invalidate UNCONDITIONALLY — lv_label_set_text reallocs + invalidates even

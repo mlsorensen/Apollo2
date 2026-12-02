@@ -319,7 +319,7 @@ Plots the live flow rate (or weight) from the scale.
 - During a shot the graph restarts and follows the shot, widening its time
   window as the shot runs on (see **Window growth**); when the shot ends it
   freezes for review (see **Review hold**) and then resumes. While it is
-  frozen, a legend in g/s shows the shot's average flow, marked **g/s avg**:
+  frozen, a legend in g/s shows the shot's average flow, marked **Ø**:
   the yield over the shot time, the same figure History keeps.
 - The graph style (oscilloscope sweep vs scrolling) and smoothing are set under
   **Settings → Scale → Display**.
@@ -720,7 +720,11 @@ shows as normal.
   at or above the level it started from is taken to have run flat first, as
   one charged from empty has. Less than 3 % used, or under 12 hours, is
   too little to measure: you see **Calibration incomplete**; start again and
-  leave it longer. While a calibration is running the button reads
+  leave it longer. The measurement needs Apollo's clock, which is set over
+  WiFi: if the scale comes back while Apollo has no clock, Apollo waits for
+  one, and reports the calibration incomplete if none arrives before the
+  scale is next put to sleep or disconnects. While a calibration is running
+  the button reads
   **Cancel**.
 
 Both rows are greyed out while the Umbra's **Auto sleep** is **Off**: a scale
