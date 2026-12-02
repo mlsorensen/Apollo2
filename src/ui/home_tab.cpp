@@ -285,7 +285,10 @@ void update_flow_legend(HomeWidgets& w) {
   }
   set_width_if_changed(w.flow_value_label, width);
   ui::set_text(w.flow_value_label, v1);
-  ui::set_text(w.flow_unit_label, flow_unit(w.flow_mode));
+  // Frozen review in g/s: the value is the shot's average (set_review_avg_flow),
+  // and the unit says so. shot_exact_fit marks the frozen plot.
+  const bool review_avg = w.flow_mode == 0 && w.flow_shot_plot && w.shot_exact_fit;
+  ui::set_text(w.flow_unit_label, review_avg ? "g/s avg" : flow_unit(w.flow_mode));
   if (w.flow_legend_dot != nullptr)
     ui::set_bg_color(w.flow_legend_dot,
                      bench_active ? ui::theme::bench() : ui::theme::accent());
@@ -3150,6 +3153,11 @@ void review_shot_plot(HomeWidgets& w, uint32_t t_start, uint32_t t_end,
   w.flow_ymax = flow_default_max(w.flow_mode);
   set_flow_ylabels(w);
   shot_plot_redraw_full(w, UINT32_MAX);
+}
+
+void set_review_avg_flow(HomeWidgets& w, float gps) {
+  w.legend_gps = gps < 0.0f ? -1.0f : gps;
+  update_flow_legend(w);
 }
 
 int export_shot_series(const HomeWidgets& w, core::ShotSample* out, int max) {

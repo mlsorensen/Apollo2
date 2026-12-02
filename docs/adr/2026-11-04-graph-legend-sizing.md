@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** ux
-- **First decided:** 2026-11-04 · **Last changed:** 2026-11-05
+- **First decided:** 2026-11-04 · **Last changed:** 2026-12-02
 - **Boards:** all with the large Home layout; the complaint was raised on the S3 4.3C
 
 ## Context
@@ -31,6 +31,13 @@ grows into the room on its left and only a reading past the floor steps the
 box out. The font stays proportional; the earlier digits align only
 approximately, which was accepted. The legend repaints per sample, with no
 throttle ([why no throttle](#evidence)).
+
+In the frozen shot review a g/s legend shows the shot's average flow, yield
+over shot time, with the unit "g/s avg": the last live sample is the tail of
+the ramp-down and says nothing about the shot. It is the figure the shot
+history stores, so the two agree. `set_review_avg_flow()` writes it into the
+live value's field at the freeze, and the frozen plot's existing flags pick
+the unit text, so it adds no state. The grams legend keeps the final weight.
 
 ## Consequences
 
@@ -77,6 +84,7 @@ repaint is the cost of a live legend and is accepted as such.
   callout refit three times the same day; `62218cc` shipped in
   v1.3.0-beta.3.
 - 2026-11-05: one label per row ("2.4 g/s" right-aligned) split into a value label and a unit label; the value box is shared by both rows so the decimals line up and the units stand in a column (requested after beta.3: align on the point between value and unit, no monospace font).
+- 2026-12-02: the frozen review's g/s legend shows the shot's average flow, unit "g/s avg" (issue #15).
 
 ### Sources
 

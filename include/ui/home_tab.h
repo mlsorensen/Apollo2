@@ -511,6 +511,13 @@ void cancel_stop_flash(HomeWidgets& w);
 // update_home repaints the dot to the steady state color.
 void set_heating_pulse(HomeWidgets& w, bool on);
 
+// Shot review, legend in g/s: show the shot's average flow (yield over shot
+// time, the figure History stores) instead of the last live sample, which is
+// the tail of the ramp-down (issue #15). Call at the kReview freeze, after
+// finish_shot_plot/review_shot_plot; the live feed overwrites it when the
+// review ends. < 0 = "--".
+void set_review_avg_flow(HomeWidgets& w, float gps);
+
 // Copy the stored shot samples (raw, unsmoothed) oldest-first into `out`.
 // Call at the kReview freeze, AFTER finish_shot_plot/review_shot_plot: by then
 // both wired and unwired rings hold shot-relative timestamps and net grams.

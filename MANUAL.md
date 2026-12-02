@@ -318,7 +318,9 @@ Plots the live flow rate (or weight) from the scale.
   graph keeps showing the weight.
 - During a shot the graph restarts and follows the shot, widening its time
   window as the shot runs on (see **Window growth**); when the shot ends it
-  freezes for review (see **Review hold**) and then resumes.
+  freezes for review (see **Review hold**) and then resumes. While it is
+  frozen, a legend in g/s shows the shot's average flow, marked **g/s avg**:
+  the yield over the shot time, the same figure History keeps.
 - The graph style (oscilloscope sweep vs scrolling) and smoothing are set under
   **Settings → Scale → Display**.
 

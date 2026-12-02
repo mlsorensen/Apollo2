@@ -3240,6 +3240,16 @@ void App::pump_scale_chart() {
           last_weight_g_ = -10000.0f;
         }
       }
+      // The legend's g/s becomes the shot's average for the review: the same
+      // yield-over-shot-time figure capture_shot_record stores.
+      if (!home_.bench_only) {
+        const float out_g =
+            snap.weight_g - (bsnap.paddle_wired ? 0.0f : bsnap.start_weight_g);
+        ui::set_review_avg_flow(
+            home_, snap.connected && bsnap.shot_ms > 0
+                       ? out_g / (static_cast<float>(bsnap.shot_ms) / 1000.0f)
+                       : -1.0f);
+      }
       capture_shot_record(bsnap, snap);  // after the freeze: rings are shot-relative
     }
     // The stop-early flash must not outlive the shot it belongs to: the user
@@ -5642,6 +5652,13 @@ void App::pose_dose(int pose) {
     if (pose == 2) dose_.record();
   } else {
     shot_dose_g_ = 18.2f;
+    if (pose == 4) {
+      // The review poses: mark the seeded demo plot as the frozen shot plot so
+      // the legend shows the review's average flow (36.4 g over 27 s).
+      home_.flow_shot_plot = true;
+      home_.shot_exact_fit = true;
+      ui::set_review_avg_flow(home_, 36.4f / 27.0f);
+    }
   }
   dose_tick(machine_ != nullptr ? machine_->snapshot() : core::MachineSnapshot{});
 }
