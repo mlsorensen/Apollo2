@@ -76,20 +76,33 @@ the same). The floors are deliberately low: a user who arms one morning and
 restarts the next must not be sent round again for being minutes short of a
 day, and a 4 %/day Umbra (the bench unit) must complete overnight rather
 than in two and a half days; a 10 % floor rejected a real 9 % / 48 h run.
-With no clock the reading that would end a run is held back and the gauge
-stays stale, for a grace of about 30 minutes of connection
-(`kCalibrationClockGraceTicks`, counted on the link thread's 100 ms loop). A
-clock inside the grace scores the run at once from the level then in hand,
-in every case including a scale that came back charged: NTP landing a few
-seconds after the Umbra connects is the common one. With no clock when the
-grace runs out, the level can no longer be tied to a time, so the run fails
-and says the clock was missing (`kCalibrationNoClock`; in the blob it is the
-too-short result with `cal_hours` = `kCalibrationNoClockHours`, so the layout
-is unchanged). It is never scored as a full drain ([why](#ev-no-clock)). A
-session that ends inside the grace costs nothing, so a link drop cannot throw
-away a multi-day run, and does not restart it: the grace is connected time in
-total, so an offline Apollo with short sessions still reaches the failure.
-The hold is one RAM-only 16-bit count in the engine's existing padding.
+A calibration is in one phase at a time: idle, armed, running, or ending
+held. The stored flags give the first three; a level in hand, kept in RAM for
+the current connection only, makes a running run "ending held". Every way out
+of a run goes through one function (`finish_run`), and however a run ends
+with a restart in hand (scored, failed, cancelled) the gauge goes live at
+that level.
+
+Ending held: scoring needs the ending reading and a trusted clock in the same
+connection. With no clock the reading is held and the gauge stays stale.
+Then, whichever comes first:
+
+- a clock: the run is scored from the level in hand (the link thread's 100 ms
+  loop runs `on_hold_tick`, so NTP landing a few seconds after the Umbra
+  connects scores it without waiting for the scale to report again);
+- about 30 minutes of connected time without one
+  (`kCalibrationClockGraceTicks`), or Apollo putting the scale to sleep
+  without one: the run fails and says the clock was missing
+  (`kCalibrationNoClock`; in the blob it is the too-short result with
+  `cal_hours` = `kCalibrationNoClockHours`, so the layout is unchanged);
+- a plain link drop: the held level is dropped with the session and the run
+  goes on. The next connection's reading holds again, and the grace count
+  carries over, so short offline sessions still add up to the failure.
+
+A held level never crosses a session, so a run is never scored from a reading
+older than the connection the clock arrived in, and it is never scored as a
+full drain for want of a clock ([why](#ev-no-clock)). The hold costs three
+RAM-only bytes in the engine's existing padding.
 The measured drop and hours are persisted with the pending result
 in the blob's former reserved bytes and shown in the Store / Discard modal.
 The ending reading must be fresh: an Umbra that charged for an hour before
@@ -154,6 +167,12 @@ on the bench.
   interval).
 - Deciding staleness from the sleep timer: rejected; the design must work
   for every timer value.
+- No-clock handling, three cuts on 2026-12-02 before the rewrite: fail the
+  run when the session ends (a link drop inside the NTP race cost a multi-day
+  run); a grace that reset each session (an offline unit with short sessions
+  never failed); a hold that survived the session (the next session scored
+  the previous one's reading, wrong if the scale was charged in between or
+  re-frozen by a doze).
 - Charging detection / distrust of plugged-in readings: dropped
   the same day for the two-state model.
 - A separate `sdrain` key: folded into the blob with a MAC tag so a blob
@@ -165,7 +184,7 @@ on the bench.
 - 2026-11-01: shipped in v1.3.0-beta.1 (9f8379e).
 - 2026-11-13: a run ends at any restart and uses the restart reading when it is below the start; guard rails 24 h / 10 %; drop + hours persisted in the reserved bytes and shown in the modal (issue #12). Before, only a full drain measured and the ending reading was ignored.
 - 2026-11-17: guard rails loosened to 12 h / 3 %: the 24 h / 10 % floors rejected a real 9 % over 48 h run on the bench Umbra (4 %/day) and a morning-to-morning run minutes short of a day.
-- 2026-12-02: a run armed while the gauge is already stale starts at once from that stale period (issue #18, first half); before, it waited for a restart and another sleep. An ending reading with no clock is held for a grace of about 30 minutes of connected time and fails the run, saying why, if no clock arrives; before, it was scored as a full drain. (A first cut failed it at the session end; a link drop inside the NTP race would have cost a multi-day run. The grace was first two minutes and was lengthened the same day: seconds cover the NTP race, the rest covers a WiFi outage, and half an hour is noise against a run of 12 h or more.)
+- 2026-12-02: a run armed while the gauge is already stale starts at once from that stale period (issue #18, first half); before, it waited for a restart and another sleep. An ending reading with no clock is held for a grace of about 30 minutes of connected time and fails the run, saying why, if no clock arrives; before, it was scored as a full drain. The same day the calibration half of the engine was rewritten around one explicit phase and a single finish path, after three rounds of review each found a bug in the previous fix: the phase had been spread over two flags, a counter and a zero test, and a held reading could cross sessions or outlive a doze.
 
 ### Sources
 

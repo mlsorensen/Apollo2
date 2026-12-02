@@ -428,7 +428,9 @@ class App {
   float last_weight_g_ = 0.0f;          // last weight drawn (redraw on change only)
   // lv_tick (forced non-zero) when the user paused the live graph; 0 = live.
   uint32_t graph_paused_at_ms_ = 0;
-  void end_graph_pause(const char* why);
+  // `repaint` false when the caller is about to reset or repaint the graph
+  // itself (a setting that clears or restyles it).
+  void end_graph_pause(const char* why, bool repaint = true);
   bool last_scale_connected_ = false;
   float last_bench_weight_g_ = 0.0f;    // the bench readout's change detection
   bool last_bench_connected_ = false;

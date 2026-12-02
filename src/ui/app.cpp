@@ -2044,13 +2044,13 @@ void App::set_use_fahrenheit(bool on) {
 
 void App::set_drop_negative_flow(bool on) {
   if (display_ != nullptr) display_->set_drop_negative_flow(on);  // persist
-  end_graph_pause("flow setting");
+  end_graph_pause("flow setting", /*repaint=*/false);
   ui::set_flow_drop_negative(home_, on);  // apply + clear the g/s ring
 }
 
 void App::set_scope_graph(bool on) {
   if (display_ != nullptr) display_->set_scope_graph(on);  // persist
-  end_graph_pause("sweep style");
+  end_graph_pause("sweep style", /*repaint=*/false);
   ui::set_flow_scope_mode(home_, on);  // apply + reset the plot to the new style
 }
 
@@ -3065,11 +3065,11 @@ void App::toggle_graph_pause() {
   core::logf("graph: paused\n");
 }
 
-void App::end_graph_pause(const char* why) {
+void App::end_graph_pause(const char* why, bool repaint) {
   if (graph_paused_at_ms_ == 0) return;
   graph_paused_at_ms_ = 0;
   ui::set_flow_paused_hint(home_, false);
-  ui::flow_graph_resume(home_);
+  if (repaint) ui::flow_graph_resume(home_);
   core::logf("graph: resumed (%s)\n", why);
 }
 
@@ -3343,7 +3343,9 @@ void App::pump_scale_chart() {
   if (graph_paused_at_ms_ != 0) {
     if (screensaver_on_) {
       end_graph_pause("idle screen");
-    } else if (!snap.connected && !bench_snapshot().connected) {
+    } else if (!snap.connected &&
+               !(home_.bench_weights != nullptr && bench_snapshot().connected)) {
+      // The same test flow_graph_tick blanks on: no scale with a series to draw.
       end_graph_pause("scale gone");
     } else if (lv_tick_get() - graph_paused_at_ms_ >=
                static_cast<uint32_t>(settings_.review_hold_s) * 1000u) {

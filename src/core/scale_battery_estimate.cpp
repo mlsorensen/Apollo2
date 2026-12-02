@@ -32,10 +32,26 @@ uint32_t get32(const uint8_t* q) {
 }
 }  // namespace
 
+// ---------------------------------------------------------------------------
+// The gauge: live or stale.
+// ---------------------------------------------------------------------------
+
 void ScaleBatteryEstimate::load(const ScaleBatteryState& s) {
   s_ = s;
   s_.rate = static_cast<uint8_t>(clamp_rate(s_.rate));
+  // A stored state can only be idle, armed or running (see cal_phase): a run
+  // needs a stale period to measure, and a running run is an armed one.
+  if (s_.cal_running && (!s_.have_live || s_.stale_since == 0)) s_.cal_running = false;
+  if (s_.cal_running) s_.cal_armed = true;
+  held_pct_ = kNotHeld;
+  grace_ticks_ = 0;
   dirty_ = false;
+}
+
+void ScaleBatteryEstimate::go_live(int pct) {
+  s_.stale_since = 0;
+  s_.live_pct = static_cast<uint8_t>(pct);
+  dirty_ = true;
 }
 
 void ScaleBatteryEstimate::on_reading(int pct, std::time_t now) {
@@ -43,107 +59,57 @@ void ScaleBatteryEstimate::on_reading(int pct, std::time_t now) {
   if (pct > 100) pct = 100;
   if (!s_.have_live) {
     s_.have_live = true;
-    s_.live_pct = static_cast<uint8_t>(pct);
-    s_.stale_since = 0;
-    dirty_ = true;
+    go_live(pct);
     return;
   }
-  // Frozen, or a live value that held. Not while a calibration ending is
-  // held: the restart was already seen, so a gauge that flickers back to the
-  // frozen value must still end the run once the clock is there.
-  if (pct == s_.live_pct && cal_hold_ticks_ == 0) return;
-  if (s_.stale_since != 0) {
-    // A frozen gauge can't change: the scale restarted.
-    if (s_.cal_running && now <= 0) {
-      // The reading that ends a run, with no clock to time it: hold it back
-      // and start the grace count (on_hold_tick). A clock inside the grace
-      // scores the run from the level then current; none fails it. Never
-      // scored as a full drain.
-      if (cal_hold_ticks_ == 0) {
-        cal_hold_ticks_ = 1;
+  if (s_.stale_since == 0) {
+    // Live and moving: RAM only. The value is persisted when it goes stale.
+    s_.live_pct = static_cast<uint8_t>(pct);
+    return;
+  }
+  // Stale. A frozen gauge cannot change, so a changed value proves the scale
+  // restarted. Once this session has seen that (an ending is held), a value
+  // that flickers back to the frozen one is still a live reading.
+  const bool held = held_pct_ != kNotHeld;
+  if (pct == s_.live_pct && !held) return;
+  if (s_.cal_running) {
+    if (now <= 0) {
+      if (!held)
         core::logf("ScaleBattery: calibration end held, no clock yet (%d%% -> %d%%)\n",
                    s_.live_pct, pct);
-      }
+      held_pct_ = static_cast<uint8_t>(pct);  // the level in hand; the gauge stays stale
       return;
     }
-    cal_hold_ticks_ = 0;
-    core::logf("ScaleBattery: live again (%d%% -> %d%%)\n", s_.live_pct, pct);
-    if (s_.cal_running) {
-      // A reading not clearly above the start is the measurement itself (the
-      // scale restarted part-way down; a live gauge flickers +-1, so one
-      // above the start is a ~0 drop, not a charge); 2 or more above it, the
-      // scale came back charged and the pack is taken to have died when
-      // last seen.
-      std::time_t span;
-      int drop;
-      if (pct <= s_.cal_start_pct + 1 && now > static_cast<std::time_t>(s_.stale_since)) {
-        span = now - static_cast<std::time_t>(s_.stale_since);
-        drop = s_.cal_start_pct - pct;
-      } else {
-        span = static_cast<std::time_t>(s_.last_seen) - static_cast<std::time_t>(s_.stale_since);
-        drop = s_.cal_start_pct;
-      }
-      int rate = kCalibrationTooShort;
-      if (span >= kCalibrationMinSpanS && drop >= kCalibrationMinDropPct)
-        rate = clamp_rate(static_cast<int>((drop * kSecondsPerDay + span / 2) / span));
-      s_.cal_drop = static_cast<uint8_t>(drop < 0 ? 0 : drop);
-      const std::time_t hours = span > 0 ? span / 3600 : 0;
-      // Capped one short of kCalibrationNoClockHours, which marks a failed run.
-      s_.cal_hours = static_cast<uint16_t>(hours >= kCalibrationNoClockHours
-                                               ? kCalibrationNoClockHours - 1
-                                               : hours);
-      core::logf("ScaleBattery: calibration %d%% over %lds -> %d%%/day\n", drop,
-                 static_cast<long>(span), rate);
-      s_.cal_result = static_cast<int8_t>(rate);
-      s_.cal_armed = false;
-      s_.cal_running = false;
-    }
-    s_.stale_since = 0;
-    s_.live_pct = static_cast<uint8_t>(pct);
-    dirty_ = true;
-    return;
+    score_run(pct, now);
   }
-  // Live and moving: RAM only. The value is persisted when it goes stale.
-  s_.live_pct = static_cast<uint8_t>(pct);
-}
-
-void ScaleBatteryEstimate::on_hold_tick(int pct, std::time_t now) {
-  if (cal_hold_ticks_ == 0) return;
-  if (!s_.cal_running || s_.stale_since == 0) {
-    cal_hold_ticks_ = 0;
-    return;
-  }
-  if (now > 0) {  // the clock arrived inside the grace: score it now
-    on_reading(pct, now);  // clears the hold
-    return;
-  }
-  if (++cal_hold_ticks_ <= kCalibrationClockGraceTicks) return;
-  // The grace ran out with the scale connected and still no clock: the level
-  // in hand can no longer be tied to a time, so the run fails and says why.
-  cal_hold_ticks_ = 0;
-  core::logf("ScaleBattery: calibration failed, no clock after the scale came back\n");
-  s_.cal_result = kCalibrationTooShort;
-  s_.cal_drop = 0;
-  s_.cal_hours = kCalibrationNoClockHours;
-  s_.cal_armed = false;
-  s_.cal_running = false;
-  dirty_ = true;
+  core::logf("ScaleBattery: live again (%d%% -> %d%%)\n", s_.live_pct, pct);
+  go_live(pct);
 }
 
 void ScaleBatteryEstimate::on_session_end(bool slept, std::time_t now) {
-  // A held calibration ending neither fails nor resets with the session: a
-  // drop and re-dial inside the grace must not cost a multi-day run, and the
-  // grace is connected time in total, so an offline Apollo whose sessions are
-  // each shorter than the grace still reaches the failure.
+  if (held_pct_ != kNotHeld) {
+    // An ending held for want of a clock never outlives its session: the level
+    // in hand belongs to this connection only.
+    const int pct = held_pct_;
+    if (now > 0) {
+      score_run(pct, now);  // the clock arrived between two grace ticks
+      go_live(pct);
+    } else if (slept) {
+      // We are putting the scale to sleep and there is still no clock: this
+      // is not a sync race. Its gauge re-freezes now, so no later reading
+      // could be tied to this restart either.
+      fail_run_no_clock();
+      go_live(pct);
+    } else {
+      held_pct_ = kNotHeld;  // a link drop: the run goes on, the grace count is kept
+    }
+  }
   if (now <= 0) return;  // no trusted clock: nothing to timestamp
   s_.last_seen = static_cast<uint32_t>(now);
   if (slept && s_.have_live && s_.stale_since == 0) {
     s_.stale_since = static_cast<uint32_t>(now);
-    if (s_.cal_armed && !s_.cal_running) {
-      s_.cal_running = true;
-      s_.cal_start_pct = s_.live_pct;
-    }
     core::logf("ScaleBattery: stale at %d%%\n", s_.live_pct);
+    if (cal_phase() == CalPhase::kArmed) start_run();
   }
   dirty_ = true;
 }
@@ -169,32 +135,112 @@ void ScaleBatteryEstimate::set_rate(int pct_per_day) {
   dirty_ = true;
 }
 
+// ---------------------------------------------------------------------------
+// Calibration: idle -> armed -> running (-> ending held) -> idle, with a result.
+// Every way out of a run goes through finish_run().
+// ---------------------------------------------------------------------------
+
+ScaleBatteryEstimate::CalPhase ScaleBatteryEstimate::cal_phase() const {
+  if (s_.cal_running) return held_pct_ != kNotHeld ? CalPhase::kEndHeld : CalPhase::kRunning;
+  return s_.cal_armed ? CalPhase::kArmed : CalPhase::kIdle;
+}
+
+void ScaleBatteryEstimate::start_run() {
+  s_.cal_armed = true;
+  s_.cal_running = true;
+  s_.cal_start_pct = s_.live_pct;
+  held_pct_ = kNotHeld;
+  grace_ticks_ = 0;
+  dirty_ = true;
+}
+
+void ScaleBatteryEstimate::finish_run(int result, int drop, std::time_t span) {
+  s_.cal_result = static_cast<int8_t>(result);
+  s_.cal_drop = static_cast<uint8_t>(drop < 0 ? 0 : drop > 100 ? 100 : drop);
+  const std::time_t hours = span > 0 ? span / 3600 : 0;
+  // Capped one short of kCalibrationNoClockHours, which marks a failed run.
+  s_.cal_hours = static_cast<uint16_t>(hours >= kCalibrationNoClockHours
+                                           ? kCalibrationNoClockHours - 1
+                                           : hours);
+  s_.cal_armed = false;
+  s_.cal_running = false;
+  held_pct_ = kNotHeld;
+  grace_ticks_ = 0;
+  dirty_ = true;
+}
+
+void ScaleBatteryEstimate::score_run(int pct, std::time_t now) {
+  // A reading not clearly above the start is the measurement itself (the
+  // scale restarted part-way down; a live gauge flickers +-1, so one above
+  // the start is a ~0 drop, not a charge). Two or more above it, the scale
+  // came back charged and the pack is taken to have died when last seen.
+  std::time_t span;
+  int drop;
+  if (pct <= s_.cal_start_pct + 1 && now > static_cast<std::time_t>(s_.stale_since)) {
+    span = now - static_cast<std::time_t>(s_.stale_since);
+    drop = s_.cal_start_pct - pct;
+  } else {
+    span = static_cast<std::time_t>(s_.last_seen) - static_cast<std::time_t>(s_.stale_since);
+    drop = s_.cal_start_pct;
+  }
+  int rate = kCalibrationTooShort;
+  if (span >= kCalibrationMinSpanS && drop >= kCalibrationMinDropPct)
+    rate = clamp_rate(static_cast<int>((drop * kSecondsPerDay + span / 2) / span));
+  core::logf("ScaleBattery: calibration %d%% over %lds -> %d%%/day\n", drop,
+             static_cast<long>(span), rate);
+  finish_run(rate, drop, span);
+}
+
+void ScaleBatteryEstimate::fail_run_no_clock() {
+  core::logf("ScaleBattery: calibration failed, no clock after the scale came back\n");
+  finish_run(kCalibrationTooShort, 0, 0);
+  s_.cal_hours = kCalibrationNoClockHours;  // the stored mark of this failure
+}
+
+void ScaleBatteryEstimate::on_hold_tick(std::time_t now) {
+  if (cal_phase() != CalPhase::kEndHeld) return;
+  const int pct = held_pct_;
+  if (now > 0) {  // the clock arrived inside the grace
+    score_run(pct, now);
+  } else {
+    if (++grace_ticks_ < kCalibrationClockGraceTicks) return;
+    fail_run_no_clock();  // connected this long with no clock: give up, and say why
+  }
+  // Either way the restart is known and the level is in hand.
+  core::logf("ScaleBattery: live again (%d%% -> %d%%)\n", s_.live_pct, pct);
+  go_live(pct);
+}
+
 void ScaleBatteryEstimate::arm() {
   s_.cal_armed = true;
   s_.cal_running = false;
   s_.cal_result = kCalibrationNone;
   s_.cal_drop = 0;
   s_.cal_hours = 0;
-  cal_hold_ticks_ = 0;
+  held_pct_ = kNotHeld;
+  grace_ticks_ = 0;
+  dirty_ = true;
   // Armed into a gauge that is already frozen: the run starts on the spot,
   // from the stamp and value the stale period already holds. Waiting for the
   // next live -> stale transition would wait for a restart AND another sleep,
   // and a woken Umbra reporting its frozen value looks healthy meanwhile
   // (issue #18).
   if (s_.have_live && s_.stale_since != 0) {
-    s_.cal_running = true;
-    s_.cal_start_pct = s_.live_pct;
+    start_run();
     core::logf("ScaleBattery: calibration armed into a frozen gauge, runs from %d%%\n",
                s_.live_pct);
   }
-  dirty_ = true;
 }
 
 void ScaleBatteryEstimate::disarm() {
-  cal_hold_ticks_ = 0;
-  if (!s_.cal_armed && !s_.cal_running) return;
+  if (cal_phase() == CalPhase::kIdle) return;
+  // Cancelled with an ending in hand: the restart is known, so the gauge
+  // goes live at that level instead of staying an estimate.
+  if (held_pct_ != kNotHeld) go_live(held_pct_);
   s_.cal_armed = false;
   s_.cal_running = false;
+  held_pct_ = kNotHeld;
+  grace_ticks_ = 0;
   dirty_ = true;
 }
 

@@ -164,114 +164,175 @@ int test_calibration() {
   return 0;
 }
 
+// A helper for the no-clock cases: a run armed live at `start` %, gone stale
+// at t0, with one later session so the scale was last seen a day on.
+static ScaleBatteryEstimate running_from(int start, std::time_t t0) {
+  ScaleBatteryEstimate e;
+  e.on_reading(start, t0);
+  e.arm();
+  e.on_session_end(true, t0);
+  e.on_reading(start);
+  e.on_session_end(true, t0 + kDay);
+  return e;
+}
+
 int test_calibration_ending_without_clock() {
   // The ending reading comes with no trusted clock: it is held back, and the
-  // gauge stays stale, until a reading arrives with a clock.
-  ScaleBatteryEstimate e;
-  e.on_reading(100);
-  e.arm();
-  e.on_session_end(true, kT0);
-  for (int d = 1; d <= 12; ++d) {
-    e.on_reading(100);
-    e.on_session_end(true, kT0 + d * kDay);
+  // gauge stays stale, until the clock is there in the same connection.
+  {
+    ScaleBatteryEstimate e = running_from(100, kT0);
+    e.on_reading(28);  // now = 0: NTP late
+    CHECK(e.take_calibration_result() == kCalibrationNone);
+    CHECK(e.calibration_end_held());
+    CHECK(e.armed() && e.state().cal_running && e.state().stale_since != 0);
+    CHECK(e.state().live_pct == 100);
+    e.on_reading(28);  // still no clock
+    CHECK(e.take_calibration_result() == kCalibrationNone);
+    e.on_reading(28, kT0 + 15 * kDay);  // a reading after the sync: scored as usual
+    CHECK(e.calibration_drop_pct() == 72 && e.calibration_hours() == 15 * 24);
+    CHECK(e.take_calibration_result() == 5);
+    CHECK(!e.armed() && !e.calibration_end_held());
+    CHECK(e.state().stale_since == 0 && e.state().live_pct == 28);
   }
-  e.on_reading(28);  // now = 0: NTP late
-  CHECK(e.take_calibration_result() == kCalibrationNone);
-  CHECK(e.armed() && e.state().cal_running && e.state().stale_since != 0);
-  CHECK(e.state().live_pct == 100);
-  e.on_reading(28);  // still no clock
-  CHECK(e.take_calibration_result() == kCalibrationNone);
-  e.on_reading(28, kT0 + 15 * kDay);  // the clock synced: scored as usual
-  CHECK(e.calibration_drop_pct() == 72 && e.calibration_hours() == 15 * 24);
-  CHECK(e.take_calibration_result() == 5);
-  CHECK(!e.armed() && e.state().stale_since == 0 && e.state().live_pct == 28);
-
-  // Fully offline: the grace (about 30 minutes of connection) runs out with
-  // no clock. The run fails and says why; it is never scored as a full drain.
-  e.on_reading(100, kT0 + 16 * kDay);
-  e.arm();
-  e.on_session_end(true, kT0 + 16 * kDay);
-  e.on_reading(100);
-  e.on_session_end(true, kT0 + 20 * kDay);
-  e.on_reading(60);  // restarted, no clock
-  CHECK(e.calibration_end_held());
-  for (int i = 0; i < kCalibrationClockGraceTicks - 1; ++i) e.on_hold_tick(60, 0);
-  CHECK(e.armed() && e.state().cal_running);  // still inside the grace
-  e.on_hold_tick(60, 0);
-  CHECK(!e.calibration_end_held());
-  CHECK(e.calibration_hours() == kCalibrationNoClockHours && e.calibration_drop_pct() == 0);
-  CHECK(e.state().cal_result == kCalibrationTooShort);  // what the blob stores
-  CHECK(e.take_calibration_result() == kCalibrationNoClock);
-  CHECK(!e.armed() && !e.state().cal_running);
-  e.on_reading(60, kT0 + 21 * kDay);  // the next reading goes live, no run
-  CHECK(e.state().stale_since == 0 && e.state().live_pct == 60);
-  CHECK(e.take_calibration_result() == kCalibrationNone);
-
-  // NTP lands a few seconds after the scale: the tick scores the run from the
-  // level in hand, without waiting for another reading from the scale.
-  e.arm();
-  e.on_session_end(true, kT0 + 22 * kDay);
-  e.on_reading(50);
-  for (int i = 0; i < 30; ++i) e.on_hold_tick(50, 0);
-  CHECK(e.take_calibration_result() == kCalibrationNone);
-  e.on_hold_tick(50, kT0 + 24 * kDay);
-  CHECK(!e.calibration_end_held());
-  CHECK(e.calibration_drop_pct() == 10 && e.take_calibration_result() == 5);
-
-  // The link drops inside the grace: the run is kept, and the grace carries
-  // on from where it was, so short offline sessions still add up to a failure.
-  e.arm();
-  e.on_session_end(true, kT0 + 25 * kDay);
-  e.on_reading(40);
-  for (int i = 0; i < kCalibrationClockGraceTicks - 5; ++i) e.on_hold_tick(40, 0);
-  e.on_session_end(false, 0);
-  CHECK(e.armed() && e.state().cal_running && e.calibration_end_held());
-  e.on_reading(40);
-  for (int i = 0; i < 4; ++i) e.on_hold_tick(40, 0);
-  CHECK(e.armed() && e.state().cal_running);
-  e.on_hold_tick(40, 0);  // the grace, counted across both sessions, is spent
-  CHECK(e.take_calibration_result() == kCalibrationNoClock);
-  e.on_reading(40, kT0 + 26 * kDay);
-
-  // ... and a clock in the second session scores it.
-  e.arm();
-  e.on_session_end(true, kT0 + 26 * kDay);
-  e.on_reading(30);
-  for (int i = 0; i < 100; ++i) e.on_hold_tick(30, 0);
-  e.on_session_end(false, 0);
-  e.on_hold_tick(30, kT0 + 28 * kDay);
-  CHECK(e.calibration_drop_pct() == 10 && e.take_calibration_result() == 5);
-
+  // NTP lands a few seconds after the scale: the grace tick scores the run
+  // from the level in hand, without waiting for the scale to report again.
+  {
+    ScaleBatteryEstimate e = running_from(60, kT0);
+    e.on_reading(50);
+    for (int i = 0; i < 30; ++i) e.on_hold_tick(0);
+    CHECK(e.take_calibration_result() == kCalibrationNone);
+    e.on_hold_tick(kT0 + 2 * kDay);
+    CHECK(!e.calibration_end_held());
+    CHECK(e.calibration_drop_pct() == 10 && e.take_calibration_result() == 5);
+    CHECK(e.state().stale_since == 0 && e.state().live_pct == 50);
+  }
+  // The level scored is the latest one read while held, not the first.
+  {
+    ScaleBatteryEstimate e = running_from(60, kT0);
+    e.on_reading(51);
+    e.on_reading(50);
+    e.on_hold_tick(kT0 + 2 * kDay);
+    CHECK(e.calibration_drop_pct() == 10 && e.state().live_pct == 50);
+  }
+  // Fully offline and connected: the grace runs out. The run fails and says
+  // why; it is never scored as a full drain. The gauge goes live at the level
+  // in hand, since the restart is known.
+  {
+    ScaleBatteryEstimate e = running_from(100, kT0);
+    e.on_reading(60);
+    for (int i = 0; i < kCalibrationClockGraceTicks - 1; ++i) e.on_hold_tick(0);
+    CHECK(e.armed() && e.state().cal_running);  // still inside the grace
+    e.on_hold_tick(0);
+    CHECK(!e.calibration_end_held() && !e.armed() && !e.state().cal_running);
+    CHECK(e.calibration_hours() == kCalibrationNoClockHours && e.calibration_drop_pct() == 0);
+    CHECK(e.state().cal_result == kCalibrationTooShort);  // what the blob stores
+    CHECK(e.state().stale_since == 0 && e.state().live_pct == 60);
+    CHECK(e.take_calibration_result() == kCalibrationNoClock);
+    CHECK(e.take_calibration_result() == kCalibrationNone);
+  }
+  // A plain link drop inside the grace: the run is kept and the held level is
+  // dropped with the session. The grace count carries over, so short offline
+  // sessions still add up to the failure.
+  {
+    ScaleBatteryEstimate e = running_from(50, kT0);
+    e.on_reading(40);
+    for (int i = 0; i < kCalibrationClockGraceTicks - 5; ++i) e.on_hold_tick(0);
+    e.on_session_end(false, 0);
+    CHECK(e.armed() && e.state().cal_running && !e.calibration_end_held());
+    for (int i = 0; i < 100; ++i) e.on_hold_tick(0);  // nothing held: not counted
+    CHECK(e.armed() && e.state().cal_running);
+    e.on_reading(40);
+    for (int i = 0; i < 4; ++i) e.on_hold_tick(0);
+    CHECK(e.armed() && e.state().cal_running);
+    e.on_hold_tick(0);  // the grace, added up over both sessions, is spent
+    CHECK(e.take_calibration_result() == kCalibrationNoClock);
+  }
+  // ... and a clock in the next session scores it from THAT session's reading.
+  // Charged in between: the old held 40 must not be scored as a 10 % drop.
+  {
+    ScaleBatteryEstimate e = running_from(50, kT0);
+    e.on_reading(40);                // restarted, no clock: held
+    e.on_session_end(false, 0);      // link drop
+    e.on_hold_tick(kT0 + 3 * kDay);  // clock is back, but nothing read yet
+    CHECK(e.armed() && e.state().cal_running);
+    CHECK(e.take_calibration_result() == kCalibrationNone);
+    e.on_reading(100, kT0 + 3 * kDay);  // this session's reading: came back charged
+    CHECK(e.calibration_drop_pct() == 50 && e.calibration_hours() == 24);
+    CHECK(e.take_calibration_result() == kScaleDrainMaxPctPerDay);  // 50 %/day, clamped
+  }
+  // We put the scale to sleep with the ending still held and no clock: not a
+  // sync race, and its gauge re-freezes, so the run fails there and then.
+  {
+    ScaleBatteryEstimate e = running_from(50, kT0);
+    e.on_reading(40);
+    e.on_session_end(true, 0);
+    CHECK(!e.armed() && !e.state().cal_running && !e.calibration_end_held());
+    CHECK(e.state().stale_since == 0 && e.state().live_pct == 40);
+    CHECK(e.take_calibration_result() == kCalibrationNoClock);
+    // Two days on it reports the re-frozen 40: just a live reading, no result.
+    e.on_reading(40, kT0 + 4 * kDay);
+    CHECK(e.take_calibration_result() == kCalibrationNone);
+  }
+  // The clock arrives and the session ends before a grace tick runs: scored,
+  // and the session's own end does not move "last seen" under the run.
+  {
+    ScaleBatteryEstimate e = running_from(50, kT0);
+    e.on_reading(40);
+    e.on_session_end(true, kT0 + 2 * kDay);
+    CHECK(e.calibration_drop_pct() == 10 && e.calibration_hours() == 48);
+    CHECK(e.take_calibration_result() == 5);
+    CHECK(e.state().stale_since == static_cast<uint32_t>(kT0 + 2 * kDay));  // asleep again
+    CHECK(e.state().live_pct == 40);
+  }
+  // A scale that comes back CHARGED with no clock is held like any other and
+  // scored by the came-back-charged rule once the clock arrives.
+  {
+    ScaleBatteryEstimate e = running_from(40, kT0);
+    e.on_reading(100);
+    CHECK(e.calibration_end_held() && e.armed());
+    e.on_hold_tick(kT0 + 5 * kDay);
+    CHECK(e.calibration_drop_pct() == 40 && e.calibration_hours() == 24);
+    CHECK(e.take_calibration_result() == kScaleDrainMaxPctPerDay);
+  }
   // The gauge flickers back to the frozen value before the clock arrives:
   // the restart was already seen, so the run still ends (a ~0 drop, too short).
-  e.arm();
-  e.on_session_end(true, kT0 + 29 * kDay);
-  e.on_reading(29);   // restarted, no clock
-  e.on_hold_tick(30, kT0 + 31 * kDay);  // latest reading equals the frozen 30
-  CHECK(!e.calibration_end_held() && !e.armed());
-  CHECK(e.take_calibration_result() == kCalibrationTooShort);
-  e.on_reading(40, kT0 + 31 * kDay);
+  {
+    ScaleBatteryEstimate e = running_from(30, kT0);
+    e.on_reading(29);
+    e.on_reading(30);
+    e.on_hold_tick(kT0 + 2 * kDay);
+    CHECK(!e.calibration_end_held() && !e.armed());
+    CHECK(e.take_calibration_result() == kCalibrationTooShort);
+    CHECK(e.state().stale_since == 0);
+  }
+  // Cancel while an ending is held: nothing fails later, and the gauge goes
+  // live at the level in hand.
+  {
+    ScaleBatteryEstimate e = running_from(100, kT0);
+    e.on_reading(90);
+    e.disarm();
+    CHECK(!e.armed() && !e.calibration_end_held());
+    CHECK(e.state().stale_since == 0 && e.state().live_pct == 90);
+    for (int i = 0; i < kCalibrationClockGraceTicks + 5; ++i) e.on_hold_tick(0);
+    CHECK(e.take_calibration_result() == kCalibrationNone);
+  }
+  // A stored state that claims a run with nothing to measure is brought back
+  // to "armed"; a running run is always an armed one.
+  {
+    ScaleBatteryState st;
+    st.have_live = true;
+    st.live_pct = 70;
+    st.cal_running = true;  // but not stale
+    ScaleBatteryEstimate e;
+    e.load(st);
+    CHECK(!e.state().cal_running);
+    st.stale_since = static_cast<uint32_t>(kT0);
+    st.cal_start_pct = 70;
+    e.load(st);
+    CHECK(e.state().cal_running && e.armed());
+  }
 
-  // A scale that comes back CHARGED with no clock is held like any other and
-  // scored by the usual came-back-charged rule once the clock arrives.
-  e.arm();
-  e.on_session_end(true, kT0 + 28 * kDay);
-  e.on_reading(40);
-  e.on_session_end(true, kT0 + 38 * kDay);
-  e.on_reading(100);  // recharged, no clock
-  CHECK(e.calibration_end_held() && e.armed());
-  e.on_hold_tick(100, kT0 + 39 * kDay);
-  CHECK(e.calibration_drop_pct() == 40 && e.calibration_hours() == 10 * 24);
-  CHECK(e.take_calibration_result() == 4);
-
-  // Cancel while a reading is held: nothing fails later.
-  e.arm();
-  e.on_session_end(true, kT0 + 40 * kDay);
-  e.on_reading(90);
-  e.disarm();
-  for (int i = 0; i < kCalibrationClockGraceTicks + 5; ++i) e.on_hold_tick(90, 0);
-  CHECK(e.take_calibration_result() == kCalibrationNone);
-  e.on_reading(100, kT0 + 41 * kDay);
+  ScaleBatteryEstimate e;
   // Armed at 80 and came back charged to 100: the reading is above the
   // start, so the pack is taken to have died when last seen: 80 % / 10 days.
   e.on_reading(80);

@@ -729,9 +729,10 @@ shows as normal.
   one charged from empty has. Less than 3 % used, or under 12 hours, is
   too little to measure: you see **Calibration incomplete**; start again and
   leave it longer. The measurement needs Apollo's clock, which is set over
-  WiFi: if the scale comes back while Apollo has no clock, Apollo waits about
-  half an hour for one, then reports the calibration incomplete and says the
-  clock was missing. While a calibration is running the button reads
+  WiFi: if the scale comes back while Apollo has no clock, Apollo waits for
+  one. With still no clock after about half an hour connected, or when the
+  idle screen puts the scale back to sleep, it reports the calibration
+  incomplete and says the clock was missing. While a calibration is running the button reads
   **Cancel**.
 
 Both rows are greyed out while the Umbra's **Auto sleep** is **Off**: a scale

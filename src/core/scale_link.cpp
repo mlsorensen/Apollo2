@@ -297,8 +297,7 @@ void ScaleLink::run() {
         partner_setting_writer_(-1, 0);
       if (partner) {  // the grace of a calibration ending held for want of a clock
         std::lock_guard<std::mutex> lk(mutex_);
-        if (battery_valid_ && battery_est_.calibration_end_held())
-          battery_est_.on_hold_tick(battery_pct_, now_unix());
+        battery_est_.on_hold_tick(now_unix());
       }
       persist_battery();
       sleep_ms(100);
