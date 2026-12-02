@@ -3,7 +3,8 @@
 
 Reads docs/img/manual/manifest.json, draws numbered callout boxes onto
 simulator renders (renders/*.png, produced by `make sim`), and writes the
-results to docs/img/manual/*.png. Run via `make docs-img`.
+results to docs/img/manual/*.png. Run via `make docs-img`. An output whose
+pixels would not change is left untouched, so only real changes show in git.
 
 The renders are bit-deterministic, so the manifest's pixel coordinates stay
 valid until the UI actually changes. When it does: re-run `make sim`, check
@@ -17,7 +18,7 @@ import sys
 from pathlib import Path
 
 try:
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageChops, ImageDraw, ImageFont
 except ImportError:
     sys.exit("annotate_docs: needs Pillow (pip install pillow)")
 
@@ -73,9 +74,24 @@ def annotate(entry, font):
         d.text((bx + (BADGE_D - tw) / 2, by + 4), label, font=font, fill=BADGE_TEXT)
     im = Image.alpha_composite(im, layer).convert("RGB")
     out.parent.mkdir(parents=True, exist_ok=True)
+    # Leave a file whose pixels would not change: PNG bytes differ between
+    # Pillow/zlib builds, and rewriting an identical picture dirties the tree.
+    if same_pixels(out, im):
+        return True
     im.save(out)
     print(f"  wrote {out.relative_to(REPO)}")
     return True
+
+
+def same_pixels(path, im):
+    if not path.exists():
+        return False
+    try:
+        with Image.open(path) as old:
+            old = old.convert("RGB")
+            return old.size == im.size and ImageChops.difference(old, im).getbbox() is None
+    except OSError:
+        return False
 
 
 def main():
@@ -84,6 +100,7 @@ def main():
     ok = True
     for entry in entries:
         ok &= annotate(entry, font)
+    print(f"  {len(entries)} images checked; only those listed above changed")
     sys.exit(0 if ok else 1)
 
 

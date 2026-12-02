@@ -20,7 +20,10 @@ def _git_rev():
         return "nogit"
 
 
-env.Append(CPPDEFINES=[("FW_GIT_REV", env.StringifyMacro(_git_rev()))])
+# The host sim renders the manual's screenshots: stamp no revision there, or
+# Stats > Info's picture would change with every commit.
+_rev = "" if env["PIOENV"] == "sim" else _git_rev()  # noqa: F821
+env.Append(CPPDEFINES=[("FW_GIT_REV", env.StringifyMacro(_rev))])
 
 
 # Flash epoch (see tools/pio_flash_layout.py): defined HERE, in a pre script,

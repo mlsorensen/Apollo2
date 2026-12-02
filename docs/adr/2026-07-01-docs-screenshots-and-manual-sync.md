@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** ux
-- **First decided:** 2026-07-01 · **Last changed:** 2026-08-31
+- **First decided:** 2026-07-01 · **Last changed:** 2026-12-02
 - **Boards:** all (the rule is about the documentation)
 
 ## Context
@@ -77,6 +77,7 @@ rule is that docs never drift from the firmware.
   `ded5d27`).
 - 2026-08-31: the rule widened to the manual's callouts, map and TOCs,
   `make docs-img`; HARDWARE.md split out (`24a02d3`, `867dd37`, `f3594d1`).
+- 2026-12-02: `make docs-img` rewrites an image only when its pixels change (PNG bytes differ between Pillow/zlib builds, so every run on a second machine dirtied all 37 files). The one render that was not deterministic, Stats > Info, is made so: sim builds stamp no git revision and the sim pins the LVGL tick for that render, so Uptime reads the same every run.
 
 ### Sources
 

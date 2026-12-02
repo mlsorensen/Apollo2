@@ -12,11 +12,19 @@ namespace {
 
 // LVGL needs a millisecond tick source. On the device this is driven by a
 // hardware timer; on the host we just read a monotonic clock.
-uint32_t host_tick_ms() {
+uint32_t g_tick_base = 0;     // added to the real clock (moved by a pin)
+bool g_tick_pinned = false;
+uint32_t g_tick_pin = 0;
+
+uint32_t real_ms() {
   using namespace std::chrono;
   static const auto start = steady_clock::now();
   return static_cast<uint32_t>(
       duration_cast<milliseconds>(steady_clock::now() - start).count());
+}
+
+uint32_t host_tick_ms() {
+  return g_tick_pinned ? g_tick_pin : g_tick_base + real_ms();
 }
 
 // LVGL hands us a finished frame here. In LV_DISPLAY_RENDER_MODE_FULL the area
@@ -34,6 +42,17 @@ bool g_lvgl_inited = false;
 }  // namespace
 
 namespace host {
+
+void pin_tick(uint32_t ms) {
+  g_tick_pinned = true;
+  g_tick_pin = ms;
+}
+
+void unpin_tick() {
+  if (!g_tick_pinned) return;
+  g_tick_pinned = false;
+  g_tick_base = g_tick_pin - real_ms();  // carry on from the pinned value
+}
 
 PngDisplay::PngDisplay(int width, int height)
     : width_(width), height_(height), display_(nullptr) {

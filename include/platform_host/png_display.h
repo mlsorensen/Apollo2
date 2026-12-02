@@ -14,6 +14,13 @@
 
 namespace host {
 
+// Hold the LVGL tick at `ms` for a render whose picture shows time since boot
+// (Stats > Info's Uptime), so the render does not depend on how long the sim
+// has been running. unpin_tick() lets the clock run on from that value; pin
+// only forwards, the tick must never go back.
+void pin_tick(uint32_t ms);
+void unpin_tick();
+
 class PngDisplay {
  public:
   PngDisplay(int width, int height);

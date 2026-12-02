@@ -37,6 +37,9 @@
 
 namespace {
 
+// The tick held for the Stats > Info renders: Uptime reads "12m 34s".
+constexpr uint32_t kInfoUptimeMs = 754000;
+
 // The bouncing lion is the one thing that redraws every frame for hours, so
 // what it invalidates IS the saver's frame cost -- and a PNG can't show it.
 // Guard the two things that have each regressed it once: the widget's layout
@@ -627,8 +630,12 @@ int main() {
   // Stats tab (tab 2): graph sections + info.
   ok &= r({320, 240}, "renders/stats_brew_320x240.png", 2, -1, false, 0, ui::kStatsBrew);
   ok &= r({800, 480}, "renders/stats_brew_800x480.png", 2, -1, false, 0, ui::kStatsBrew);
+  host::pin_tick(kInfoUptimeMs);  // a fixed Uptime row: the docs image must not churn
   ok &= r({320, 240}, "renders/stats_info_320x240.png", 2, -1, false, 0, ui::kStatsInfo);
+  host::unpin_tick();
+  host::pin_tick(kInfoUptimeMs);  // a fixed Uptime row: the docs image must not churn
   ok &= r({800, 480}, "renders/stats_info_800x480.png", 2, -1, false, 0, ui::kStatsInfo);
+  host::unpin_tick();
   // Log-viewer modal (Info > Diagnostic log): seed the ring with a plausible
   // boot-and-brew trace so the render shows real content with stamps.
   core::log_ring().set_clock(&clock);
@@ -647,7 +654,9 @@ int main() {
           false, -1, 0, false, true);
   ok &= r({1024, 600}, "renders/stats_brew_1024x600.png", 2, -1, false, 0, ui::kStatsBrew);
   ok &= r({1024, 600}, "renders/stats_boiler_1024x600.png", 2, -1, false, 0, ui::kStatsBoiler);
+  host::pin_tick(kInfoUptimeMs);  // a fixed Uptime row: the docs image must not churn
   ok &= r({1024, 600}, "renders/stats_info_1024x600.png", 2, -1, false, 0, ui::kStatsInfo);
+  host::unpin_tick();
 
   // Shot history (Stats > History): metrics + filters + list, the guidance
   // card (no SD), and the full-screen shot-card modal.

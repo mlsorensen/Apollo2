@@ -62,7 +62,7 @@ record's header; do not edit by hand.
 
 - 2026-06-28 [Connection UX: no startup scan, a saved machine, discovery in Settings, Home says the state](2026-06-28-connection-ux.md) (Accepted; last changed 2026-11-07)
 - 2026-06-29 [Stats tab: temperature history with a tap-to-zoom window, device info from the standard DIS, a manual clock](2026-06-29-stats-tab.md) (Accepted; last changed 2026-09-08)
-- 2026-07-01 [Docs rules: 800x480 is the reference size, screenshots come from the sim, the manual moves with the code](2026-07-01-docs-screenshots-and-manual-sync.md) (Accepted; last changed 2026-08-31)
+- 2026-07-01 [Docs rules: 800x480 is the reference size, screenshots come from the sim, the manual moves with the code](2026-07-01-docs-screenshots-and-manual-sync.md) (Accepted; last changed 2026-12-02)
 - 2026-07-22 [Flush and backflush: one duration everywhere, the sequence in the controller, Standby \| Flush on Home](2026-07-22-flush-and-backflush-on-home.md) (Accepted; last changed 2026-11-03)
 - 2026-09-04 [Idle screen: Lion / Apollo / Alternate / Dim / Off, with a per-board dim floor](2026-09-04-idle-screen-styles.md) (Accepted; last changed 2026-11-05)
 - 2026-09-12 [Backup and Storage pages: opt-out credentials, restore reboots, Mount is a tap](2026-09-12-backup-and-storage-ux.md) (Accepted; last changed 2026-11-07)
@@ -104,7 +104,7 @@ record's header; do not edit by hand.
 | 2026-06-29 | 2026-09-11 | [RGB panel pipeline on the S3 boards: single framebuffer, bounce buffers, and the ghost that was a parity bit](2026-06-29-s3-rgb-panel-pipeline.md) | display | Accepted |
 | 2026-06-29 | 2026-09-08 | [Stats tab: temperature history with a tap-to-zoom window, device info from the standard DIS, a manual clock](2026-06-29-stats-tab.md) | ux | Accepted |
 | 2026-06-30 | 2026-11-04 | [Flow graph rendering and performance: what it costs to scroll a trace on a PSRAM-scanned panel](2026-06-30-flow-graph-rendering-performance.md) | display | Accepted |
-| 2026-07-01 | 2026-08-31 | [Docs rules: 800x480 is the reference size, screenshots come from the sim, the manual moves with the code](2026-07-01-docs-screenshots-and-manual-sync.md) | ux | Accepted |
+| 2026-07-01 | 2026-12-02 | [Docs rules: 800x480 is the reference size, screenshots come from the sim, the manual moves with the code](2026-07-01-docs-screenshots-and-manual-sync.md) | ux | Accepted |
 | 2026-07-01 | 2026-11-07 | [Optional WiFi station with NTP time, set up only on the portal, including a static address](2026-07-01-wifi-ntp-and-static-ip.md) | platform | Accepted |
 | 2026-07-09 | 2026-10-24 | [A platform-free core, ports for everything the hardware does, and one header per board](2026-07-09-architecture-layering.md) | platform | Accepted |
 | 2026-07-09 | 2026-11-07 | [DSI panels on the P4 family: one pipeline, a table and a few polarities per glass](2026-07-09-p4-dsi-panels.md) | display | Accepted |
