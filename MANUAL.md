@@ -729,8 +729,9 @@ shows as normal.
   one charged from empty has. Less than 3 % used, or under 12 hours, is
   too little to measure: you see **Calibration incomplete**; start again and
   leave it longer. The measurement needs Apollo's clock, which is set over
-  WiFi: if the scale comes back while Apollo has no clock, Apollo waits for
-  one. With still no clock after about half an hour connected, or when the
+  WiFi: with WiFi or time sync off, or before the time has synced, **Start**
+  says so and does not start a run. If the scale comes back while Apollo has
+  no clock, Apollo waits for one. With still no clock after about half an hour connected, or when the
   idle screen puts the scale back to sleep, it reports the calibration
   incomplete and says the clock was missing. While a calibration is running the button reads
   **Cancel**.

@@ -19,7 +19,7 @@ the headings as plain lines); leave out a list that would be empty.
 ### Fixes
 - **A Felicita Arc set to ounces works.** Apollo now converts the Arc's ounce readings to grams, so the scale's unit button no longer matters. Before, an Arc in ounces showed no weight, and one switched mid-session held its last reading, which could leave a brew-by-weight shot waiting.
 - **An Umbra drain calibration started on a sleeping gauge now runs.** Starting the calibration after the scale has already slept measures from that sleep to the next restart. Before, it silently waited for a restart and another sleep, so the first restart produced no result.
-- **A drain calibration without a clock is no longer guessed.** If the Umbra comes back while Apollo has no clock, Apollo waits for one and then measures as usual; with still no clock after half an hour, or when the scale is put back to sleep, it reports the calibration incomplete and says why. Before, it assumed the scale had run flat.
+- **A drain calibration without a clock is no longer guessed.** If the Umbra comes back while Apollo has no clock, Apollo waits for one and then measures as usual; with still no clock after half an hour, or when the scale is put back to sleep, it reports the calibration incomplete and says why. Before, it assumed the scale had run flat. Start also refuses, with the reason, while WiFi or time sync is off or the time has not synced.
 - **The update notice leads with the new version.** The headline is now the version on offer ("v1.5.0 is available") with "You have v1.4.0." on a smaller line beneath. Before, both sat on one line and the version you already had was easy to take for the one being offered.
 
 ## v1.4.0

@@ -83,6 +83,12 @@ of a run goes through one function (`finish_run`), and however a run ends
 with a restart in hand (scored, failed, cancelled) the gauge goes live at
 that level.
 
+Starting needs the clock too: the UI refuses Start, with a modal saying why,
+unless WiFi and time sync are on and a sync has landed this boot. Armed
+without one, a run would wait in silence (a clockless sleep is never stamped
+stale). Cancel is never gated, and a run already armed is left alone if the
+clock goes away later.
+
 Ending held: scoring needs the ending reading and a trusted clock in the same
 connection. With no clock the reading is held and the gauge stays stale.
 Then, whichever comes first:
@@ -193,7 +199,7 @@ on the bench.
 - 2026-11-01: shipped in v1.3.0-beta.1 (9f8379e).
 - 2026-11-13: a run ends at any restart and uses the restart reading when it is below the start; guard rails 24 h / 10 %; drop + hours persisted in the reserved bytes and shown in the modal (issue #12). Before, only a full drain measured and the ending reading was ignored.
 - 2026-11-17: guard rails loosened to 12 h / 3 %: the 24 h / 10 % floors rejected a real 9 % over 48 h run on the bench Umbra (4 %/day) and a morning-to-morning run minutes short of a day.
-- 2026-12-02: a run armed while the gauge is already stale starts at once from that stale period (issue #18, first half); before, it waited for a restart and another sleep. An ending reading with no clock is held for a grace of about 30 minutes of connected time and fails the run, saying why, if no clock arrives; before, it was scored as a full drain. The same day the calibration half of the engine was rewritten around one explicit phase and a single finish path, after three rounds of review each found a bug in the previous fix: the phase had been spread over two flags, a counter and a zero test, and a held reading could cross sessions or outlive a doze.
+- 2026-12-02: a run armed while the gauge is already stale starts at once from that stale period (issue #18, first half); before, it waited for a restart and another sleep. An ending reading with no clock is held for a grace of about 30 minutes of connected time and fails the run, saying why, if no clock arrives; before, it was scored as a full drain. Start is refused, with a modal saying why, unless the clock has synced this boot (the schedule's `ntp_ready()` test): armed without one, a run waited in silence, because a clockless sleep is never stamped stale. Cancel is never gated. The same day the calibration half of the engine was rewritten around one explicit phase and a single finish path, after three rounds of review each found a bug in the previous fix: the phase had been spread over two flags, a counter and a zero test, and a held reading could cross sessions or outlive a doze.
 
 ### Sources
 

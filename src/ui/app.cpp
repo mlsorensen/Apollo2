@@ -2342,6 +2342,17 @@ void App::battery_calibration_tapped() {
     return;
   }
   if (bi.sleep_off) return;
+  // No run without a clock (WiFi up, time sync on, a real sync this boot): a
+  // sleep with no clock is never stamped, so an armed run would wait in
+  // silence, and its ending could not be timed either.
+  if (!ntp_ready()) {
+    lv_obj_t* card = open_modal(
+        "Calibration needs the clock",
+        "Apollo times the run with its clock, which is set over WiFi. Check "
+        "WiFi and Time sync, wait for the time to appear, then start again.");
+    modal_button(modal_button_row(card), "OK", ui::theme::rail(), on_token_cancel, this);
+    return;
+  }
   lv_obj_t* card = open_modal(
       "Calibrate battery drain",
       "Use the scale as usual. The next day or later, restart it (hold its "

@@ -88,7 +88,8 @@ bool render(core::IMachine& machine, core::IProvisioner& provisioner,
             int schedule_day = -1, core::ISchedule* schedule = nullptr,
             bool welcome_modal = false, int standby_timer_s = -1,
             core::IScale* bench = nullptr, int bench_pose = 0, int dose_pose = 0,
-            int settings_scroll_y = 0, bool graph_paused = false) {
+            int settings_scroll_y = 0, bool graph_paused = false,
+            bool cal_tap = false) {
   std::filesystem::path p(out_path);
   if (p.has_parent_path()) std::filesystem::create_directories(p.parent_path());
 
@@ -128,6 +129,7 @@ bool render(core::IMachine& machine, core::IProvisioner& provisioner,
                    "Connect the scale or switch to Manual mode.");
   if (screensaver) app.pose_screensaver();  // bouncing-art saver, start pose
   if (update_modal) app.open_update_modal();
+  if (cal_tap) app.battery_calibration_tapped();  // Start on Calibrate drain
   app.poll_battery_calibration();  // a posed calibration result (FakeScale)
   // 1 = back-up confirm, 2 = the same with WiFi opted out, 3 = restore confirm
   // (4 = its "backup is newer than this firmware" refusal, posed by the fake),
@@ -191,14 +193,15 @@ int main() {
                bool toast = false, bool join_modal = false, bool screensaver = false,
                bool update_modal = false, int backup_modal = 0, int schedule_day = -1,
                bool welcome_modal = false, int standby_timer_s = -1, int bench_pose = 0,
-               int dose_pose = 0, int settings_scroll_y = 0, bool graph_paused = false) {
+               int dose_pose = 0, int settings_scroll_y = 0, bool graph_paused = false,
+               bool cal_tap = false) {
     return render(machine, provisioner, battery, disp, clock, history, scale,
                   scale_provisioner, brew, network, shots, s, path, tab, sec, modal, theme,
                   stats, clean_lock, shot_id, history_ym, backflush, log_modal,
                   unwired_midshot_ms, toast, join_modal, screensaver, update_modal,
                   &updates, &backup, backup_modal, schedule_day, &schedule, welcome_modal,
                   standby_timer_s, &bench, bench_pose, dose_pose, settings_scroll_y,
-                  graph_paused);
+                  graph_paused, cal_tap);
   };
   bool ok = true;
   ok &= r({800, 480}, "renders/home_800x480.png");
@@ -236,6 +239,16 @@ int main() {
   ok &= r({800, 480}, "renders/home_umbra_estimate_both_800x480.png");
   disp.set_scale_battery_style(0);
   ok &= r({800, 480}, "renders/scale_device_umbra_800x480.png", 1, ui::kSectionScaleDevice);
+  // Start tapped: refused with no synced clock, the explainer with one.
+  const auto cal_start = [&](const char* path) {
+    return r({800, 480}, path, 1, ui::kSectionScaleDevice, false, 0, -1, false, -1, 0, false,
+             false, 0, false, false, false, false, 0, -1, false, -1, 0, 0, 0, false,
+             /*cal_tap=*/true);
+  };
+  ok &= cal_start("renders/scale_battery_cal_noclock_800x480.png");
+  network.set_synced(true);
+  ok &= cal_start("renders/scale_battery_cal_start_800x480.png");
+  network.set_synced(false);
   scale.set_calibration_result(8);
   ok &= r({800, 480}, "renders/scale_battery_cal_800x480.png", 1, ui::kSectionScaleDevice);
   scale.set_calibration_result(0);  // charged before a full period: "incomplete"
