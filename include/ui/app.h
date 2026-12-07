@@ -96,6 +96,7 @@ class App {
   void battery_calibration_tapped();
   void arm_battery_calibration();
   void store_battery_calibration(bool store);
+  void answer_short_calibration(int choice);  // 0 keep going, 1 start over, 2 cancel
   void poll_battery_calibration();  // a finished run -> the Store / Discard modal
   void toggle_flow_units();    // Home graph unit button (g/s <-> g)
   // Tap on the live graph: pause it / resume it (issue #16). Released by a

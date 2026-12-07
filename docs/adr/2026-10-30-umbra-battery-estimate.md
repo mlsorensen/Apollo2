@@ -2,7 +2,7 @@
 
 - **Status:** Open (built and shipping in the 1.3.0 betas; blob format frozen; the frozen-vs-last-live check at a sleep below 100 % and the first full calibration run are still outstanding)
 - **Area:** radio
-- **First decided:** 2026-10-30 · **Last changed:** 2026-12-02
+- **First decided:** 2026-10-30 · **Last changed:** 2026-12-07
 - **Boards:** all (Umbra in partner mode only)
 
 ## Context
@@ -31,8 +31,9 @@ stale ones):
 - Drain rate is a user setting on the Umbra's Device settings page, with an
   optional user-armed calibration that measures the next stale period (or
   the current one, when armed while already stale) up to the scale's next
-  restart and offers the result; a run under 12 h or under 3 % of drop, or
-  one whose ending reading could not be timed for want of a clock, is
+  restart and offers the result; a reading under 48 h or under 10 % of drop
+  leaves the run on and asks the user (keep going, start over, cancel), and
+  a run whose ending reading could not be timed for want of a clock is
   reported as incomplete, never guessed at
   ([how](#dd-calibration), [why not
   auto-learned](#alternatives-and-dead-ends)).
@@ -67,17 +68,29 @@ period's own stamp and frozen value ([why](#ev-armed-stale)). That
 reading is the measurement when it is below the start (drop = start minus
 reading, over the time from going stale to the reading); two or more
 ABOVE the start the scale came back charged and the pack is taken to have
-died when last seen, the original "use until empty" arithmetic (one above
-is the gauge's +-1 flicker: a ~0 drop, reported as too short, never a
-charge). Guard rails: a span
-under 12 h or a drop under 3 % is reported as too short (a whole-percent
-gauge cannot resolve less; a 1 % tick after a recharge Apollo missed looks
-the same). The floors are deliberately low: a user who arms one morning and
-restarts the next must not be sent round again for being minutes short of a
-day, and a 4 %/day Umbra (the bench unit) must complete overnight rather
-than in two and a half days; a 10 % floor rejected a real 9 % / 48 h run.
-A calibration is in one phase at a time: idle, armed, running, or ending
-held. The stored flags give the first three; a level in hand, kept in RAM for
+died when last seen, the original "use until empty" arithmetic.
+
+A changed reading does not by itself end a run
+([why](#ev-short-not-ended)):
+
+- One point either side of the start is gauge flicker and is ignored
+  outright: nothing ends, nothing is asked, the gauge stays as it was.
+- A reading under the guard rails (span under 48 h or drop under 10 %) is
+  held for the session's readout and the run stays on, counting from its
+  original stale stamp. The user is asked once per run (the memory of having
+  asked is RAM only, so a reboot can ask once more): Keep going, Start over
+  (re-arm: the level in hand goes live and a new run starts at the next
+  sleep) or Cancel run. In the blob the question is the too-short result
+  with `cal_running` still set (handed out as `kCalibrationShortAsk`), so
+  the layout is unchanged and an older build shows its plain "incomplete".
+- The first reading past both guard rails is the measurement.
+- A scale that comes back charged under the guard rails does end the run as
+  incomplete: a charged pack cannot be carried on from.
+
+The guard rails can be high because a short reading no longer costs the
+run.
+A calibration is in one phase at a time: idle, armed, running, or reading
+held (for want of a clock, below, or as too little to measure, above). The stored flags give the first three; a level in hand, kept in RAM for
 the current connection only, makes a running run "ending held". Every way out
 of a run goes through one function (`finish_run`), and however a run ends
 with a restart in hand (scored, failed, cancelled) the gauge goes live at
@@ -131,7 +144,7 @@ keeps moving and the state flips live at once.
 |---|---|
 | Drain rate default | 15 %/day (stock battery ~6 to 7 days; [bench drain](#evidence)) |
 | Drain rate range | 1 to 30 %/day |
-| Calibration guard rails | span >= 12 h and drop >= 3 % (`kCalibrationMinSpanS`, `kCalibrationMinDropPct`) |
+| Calibration guard rails | span >= 48 h and drop >= 10 % (`kCalibrationMinSpanS`, `kCalibrationMinDropPct`); below them the run stays on and the user is asked |
 | Blob (`sbatest` / `sbatest2`) | 20 bytes: rate + state + FNV-1a tag of the scale's MAC ([why tagged](#alternatives-and-dead-ends)); bytes 17..19 = the pending result's drop % and hours since v1.4.0 (zeros before) |
 | Host test | `make test-battery` |
 
@@ -158,6 +171,15 @@ started at the sleep. Still unproven and not built: whether a PAIRED Umbra
 sleeps on its own while Apollo is away, which would freeze the gauge without
 the engine noticing (the second half of issue #18; it needs Apollo powered
 off for over an hour with the Umbra connected).
+
+<a id="ev-short-not-ended"></a>**A changed reading is not a restart.** On
+the bench X 8" (2026-12-07) a run started when the Umbra was put to sleep at
+55 %; woken 17.9 h later, not restarted, it reported 56 %. The engine took
+the changed value as a restart, scored a -1 % drop and reported the run
+incomplete. Whether the Umbra's gauge was frozen at 56 or live and rested is
+not known, and the rule no longer depends on it: a reading is weighed
+against the start whatever the gauge is doing, and too little to measure
+leaves the run on.
 
 A known limit of arming into a stale gauge: the engine learns a scale has
 restarted only from a reading that differs, so a scale that slept, restarted
@@ -200,6 +222,7 @@ on the bench.
 - 2026-11-13: a run ends at any restart and uses the restart reading when it is below the start; guard rails 24 h / 10 %; drop + hours persisted in the reserved bytes and shown in the modal (issue #12). Before, only a full drain measured and the ending reading was ignored.
 - 2026-11-17: guard rails loosened to 12 h / 3 %: the 24 h / 10 % floors rejected a real 9 % over 48 h run on the bench Umbra (4 %/day) and a morning-to-morning run minutes short of a day.
 - 2026-12-02: a run armed while the gauge is already stale starts at once from that stale period (issue #18, first half); before, it waited for a restart and another sleep. An ending reading with no clock is held for a grace of about 30 minutes of connected time and fails the run, saying why, if no clock arrives; before, it was scored as a full drain. Start is refused, with a modal saying why, unless the clock has synced this boot (the schedule's `ntp_ready()` test): armed without one, a run waited in silence, because a clockless sleep is never stamped stale. Cancel is never gated. The same day the calibration half of the engine was rewritten around one explicit phase and a single finish path, after three rounds of review each found a bug in the previous fix: the phase had been spread over two flags, a counter and a zero test, and a held reading could cross sessions or outlive a doze.
+- 2026-12-07: a short reading no longer ends a run: one point off the start is ignored, anything else under the guard rails leaves the run on and asks the user once. With that, the guard rails went to 48 h / 10 % (from 12 h / 3 %); the 9 % / 48 h bench run that the old 10 % floor rejected is now asked about, and completes if kept going.
 
 ### Sources
 

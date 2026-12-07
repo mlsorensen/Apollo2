@@ -265,6 +265,15 @@ void on_cal_store(lv_event_t* e) {
 void on_cal_discard(lv_event_t* e) {
   static_cast<ui::App*>(lv_event_get_user_data(e))->store_battery_calibration(false);
 }
+void on_cal_keep(lv_event_t* e) {
+  static_cast<ui::App*>(lv_event_get_user_data(e))->answer_short_calibration(0);
+}
+void on_cal_restart(lv_event_t* e) {
+  static_cast<ui::App*>(lv_event_get_user_data(e))->answer_short_calibration(1);
+}
+void on_cal_stop(lv_event_t* e) {
+  static_cast<ui::App*>(lv_event_get_user_data(e))->answer_short_calibration(2);
+}
 void on_target_minus(lv_event_t* e) {
   static_cast<ui::App*>(lv_event_get_user_data(e))->target_adjust(-1);
 }
@@ -2355,7 +2364,7 @@ void App::battery_calibration_tapped() {
   }
   lv_obj_t* card = open_modal(
       "Calibrate battery drain",
-      "Use the scale as usual. The next day or later, restart it (hold its "
+      "Use the scale as usual. Two days or more later, restart it (hold its "
       "button to turn it off and on) or charge it. Apollo measures the drain "
       "up to that restart and offers the result when the scale comes back. "
       "If it has already slept since its last restart, the run counts from "
@@ -2378,6 +2387,31 @@ void App::poll_battery_calibration() {
     if (sc == nullptr) continue;
     const int rate = sc->take_battery_calibration_result();
     if (rate == core::kCalibrationNone) continue;
+    if (rate == core::kCalibrationShortAsk) {
+      // Too little to measure yet, and the run is still on: the user chooses.
+      // Leaving the card any other way keeps the run going.
+      cal_scale_ = sc;
+      const core::ScaleBatteryInfo bi = sc->battery_info();
+      char span[24];
+      if (bi.cal_hours < 48)
+        std::snprintf(span, sizeof(span), "%d hours", bi.cal_hours);
+      else
+        std::snprintf(span, sizeof(span), "%d.%d days", bi.cal_hours / 24,
+                      (bi.cal_hours % 24) * 10 / 24);
+      char body[260];
+      std::snprintf(body, sizeof(body),
+                    "The scale has used %d%% in %s. A measurement needs %d%% "
+                    "over %d days. Keep going carries the run on from where it "
+                    "started. Start over begins a new run at the scale's next sleep.",
+                    bi.cal_drop_pct, span, core::kCalibrationMinDropPct,
+                    static_cast<int>(core::kCalibrationMinSpanS / 86400));
+      lv_obj_t* card = open_modal("Calibration: too little yet", body);
+      lv_obj_t* row = modal_button_row(card);
+      modal_button(row, "Keep going", ui::theme::accent(), on_cal_keep, this);
+      modal_button(row, "Start over", ui::theme::rail(), on_cal_restart, this);
+      modal_button(row, "Cancel run", ui::theme::rail(), on_cal_stop, this);
+      return;
+    }
     if (rate == core::kCalibrationTooShort || rate == core::kCalibrationNoClock) {
       const bool no_clock = rate == core::kCalibrationNoClock;
       lv_obj_t* card = open_modal(
@@ -2386,9 +2420,9 @@ void App::poll_battery_calibration() {
               ? "Apollo had no clock when the scale came back, so the run could "
                 "not be timed. The clock is set over WiFi: check WiFi and Time "
                 "sync, then start again."
-              : "The scale used less than 3% of its charge, or ran for under 12 "
-                "hours, which is too little to tell from noise (or it was recharged "
-                "while Apollo was not connected). Start again and leave it longer.");
+              : "The scale came back charged before the run was long enough to "
+                "measure (2 days). Start again and leave it longer before "
+                "charging.");
       modal_button(modal_button_row(card), "OK", ui::theme::rail(), on_token_cancel, this);
       return;
     }
@@ -2413,6 +2447,15 @@ void App::poll_battery_calibration() {
     modal_button(row, "Discard", ui::theme::rail(), on_cal_discard, this);
     return;
   }
+}
+
+void App::answer_short_calibration(int choice) {
+  // 0 = keep going (nothing to do: the engine left the run on), 1 = start
+  // over (arming restarts the run), 2 = cancel the run.
+  if (cal_scale_ != nullptr && choice != 0) cal_scale_->set_battery_calibration(choice == 1);
+  cal_scale_ = nullptr;
+  close_modal();
+  update_scale_view();
 }
 
 void App::store_battery_calibration(bool store) {

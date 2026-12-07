@@ -86,8 +86,8 @@ class FakeScale : public core::IScale {
                                   .rate_pct_per_day = drain_,
                                   .armed = armed_,
                                   .sleep_off = setting_value_[1] == 0,
-                                  .cal_drop_pct = last_cal_ > 0 ? 62 : 0,
-                                  .cal_hours = last_cal_ > 0 ? 213 : 0};
+                                  .cal_drop_pct = last_cal_ > 0 ? 62 : last_cal_ == -3 ? 4 : 0,
+                                  .cal_hours = last_cal_ > 0 ? 213 : last_cal_ == -3 ? 18 : 0};
   }
   void set_battery_drain_rate(int pct_per_day) override { drain_ = pct_per_day; }
   void set_battery_calibration(bool armed) override { armed_ = armed; }

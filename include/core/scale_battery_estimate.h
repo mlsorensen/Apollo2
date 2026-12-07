@@ -27,27 +27,28 @@
 //   - Nothing is persisted per reading (a live gauge flickers 35/34/35): only
 //     the transitions and session ends dirty the state.
 //   - Calibration, armed by the user. One phase at a time:
-//       idle -> armed -> running (-> ending held) -> idle, with a result.
+//       idle -> armed -> running (-> reading held) -> idle, with a result.
 //     ARMED waits for the gauge to go stale; armed while it is already stale,
 //     the run starts on the spot from that period's own stamp and value.
-//     RUNNING measures one stale period: start = the last-live % when it went
-//     stale, end = the stale -> live flip, i.e. the scale restarted (its
-//     button, or a charger plug-in: both restart it).
-//     Scoring the ending reading: BELOW the start (or one above: gauge
-//     flicker) it is the measurement, drop = start - reading over the time
-//     since going stale. Two or more ABOVE the start the scale came back
-//     charged, and the pack is taken to have run flat when it was last seen.
-//     Guard rails (owner, 2026-11-13, loosened 2026-11-17): a span under
-//     kCalibrationMinSpanS or a drop under kCalibrationMinDropPct is noise on
-//     an integer gauge and is reported as "too short"; the user is told,
-//     never silently disarmed. The floors are 12 h and 3 %, low on purpose: a
-//     user who arms one morning and restarts the next must never be sent
-//     round again for being minutes short of a day, and a 4 %/day Umbra must
-//     complete overnight. Otherwise the result is offered (Store / Discard)
-//     with the measured drop and hours; off-procedure runs are the user's to
-//     discard. Arming is the UI's to gate (disabled while the scale's sleep
-//     is Off). A pending result is part of the persisted state.
-//     ENDING HELD (owner, 2026-12-02): scoring needs the ending reading AND a
+//     RUNNING measures from that stamp: start = the last-live % when it went
+//     stale, end = a reading that is enough to measure (usually after the
+//     scale restarted: its button, or a charger plug-in).
+//     Weighing a reading during a run (owner, 2026-12-07): a changed value
+//     does not by itself end it.
+//       - one point either side of the start: gauge flicker, ignored outright;
+//       - two or more ABOVE the start: the scale came back charged, the pack is
+//         taken to have run flat when it was last seen, and the run ends;
+//       - otherwise drop = start - reading over the time since going stale.
+//         Past BOTH guard rails (kCalibrationMinSpanS, kCalibrationMinDropPct:
+//         48 h and 10 %) that is the result, offered Store / Discard. Under
+//         them the run STAYS ON from its original start: the level is held for
+//         this session's readout and the user is asked once per run what to
+//         do (kCalibrationShortAsk: keep going, start over, cancel). The rails
+//         can be high because a short reading no longer costs the run. Only a
+//         charged scale under the rails ends as "too short".
+//     Arming is the UI's to gate (disabled while the scale's sleep is Off, or
+//     with no synced clock). A pending result is part of the persisted state.
+//     HELD FOR A CLOCK (owner, 2026-12-02): weighing needs the reading AND a
 //     trusted clock in the same connection. With no clock the reading is
 //     held and the gauge stays stale. Then, whichever comes first:
 //       - a clock: the run is scored from the level in hand;
@@ -82,16 +83,22 @@ constexpr int kCalibrationNoClock = -2;
 // reading that ended it (stored with kCalibrationTooShort; handed out as
 // kCalibrationNoClock).
 constexpr uint16_t kCalibrationNoClockHours = 0xFFFF;
+// Handed out by take_calibration_result() only, never stored: a reading showed
+// too little to measure and the run is STILL ON. The UI asks: keep going,
+// start over, or cancel (calibration_drop_pct() / calibration_hours() say how
+// far it has got). In the state it is kCalibrationTooShort with cal_running
+// still set. Asked once per run (RAM: a reboot may ask once more).
+constexpr int kCalibrationShortAsk = -3;
 // How long an ending waits for a clock, in on_hold_tick() calls: the link
 // thread's 100 ms loop, so about 30 minutes of CONNECTED time, added up over
 // link drops. A few seconds cover NTP syncing just after the scale connects;
 // the rest covers a WiFi outage or a router restart. The level scored is the
 // one read in the connection the clock arrives in, never an older one.
 constexpr uint16_t kCalibrationClockGraceTicks = 18000;
-// Guard rails for a scored run: anything shorter, or a smaller drop, is
-// quantisation noise on a whole-percent gauge.
-constexpr long kCalibrationMinSpanS = 12L * 60 * 60;
-constexpr int kCalibrationMinDropPct = 3;
+// Guard rails for a scored run. A reading under either leaves the run on and
+// asks the user (kCalibrationShortAsk); it does not end it.
+constexpr long kCalibrationMinSpanS = 48L * 60 * 60;
+constexpr int kCalibrationMinDropPct = 10;
 
 // Everything that must survive a reboot (see pack/unpack below).
 struct ScaleBatteryState {
@@ -149,10 +156,10 @@ class ScaleBatteryEstimate {
   void arm();
   void disarm();
   bool armed() const { return s_.cal_armed; }
-  // A finished run's result, handed out once: kCalibrationNone,
-  // kCalibrationTooShort, kCalibrationNoClock, or the measured rate (1..30
-  // %/day, clamped). The
-  // measurement behind it stays readable until the next arm().
+  // A run's news, handed out once: kCalibrationNone, kCalibrationTooShort,
+  // kCalibrationNoClock, kCalibrationShortAsk (the run is still on), or the
+  // measured rate (1..30 %/day, clamped). The measurement behind it stays
+  // readable until the next arm().
   int take_calibration_result();
   int calibration_drop_pct() const { return s_.cal_drop; }
   int calibration_hours() const { return s_.cal_hours; }
@@ -168,7 +175,9 @@ class ScaleBatteryEstimate {
   void clear_hold();
   void end_run();                  // the one place a run stops (flags, hold, grace)
   void finish_run(int result, int drop, uint16_t hours);  // end_run + a result
-  void score_run(int pct, std::time_t now);
+  // A reading with a clock, during a run: ends the run (measured, or charged)
+  // or holds the level as too short and leaves the run on.
+  void weigh_reading(int pct, std::time_t now);
   void fail_run_no_clock();
 
   static constexpr uint8_t kNotHeld = 0xFF;
@@ -178,8 +187,11 @@ class ScaleBatteryEstimate {
   uint8_t held_pct_ = kNotHeld;  // the ending reading in hand, this session only
   // on_hold_tick() calls this run has spent held; non-zero from the first
   // held reading on, so it also says "this run has seen the scale restart".
-  uint16_t grace_ticks_ = 0;
+  // (As a 15-bit field it still holds kCalibrationClockGraceTicks + 1.)
+  uint16_t grace_ticks_ : 15 = 0;
+  uint16_t asked_ : 1 = 0;  // this run's "too short" question has been raised
 };
+static_assert(kCalibrationClockGraceTicks + 1 < (1 << 15), "grace count must fit its field");
 
 // The stored form: a fixed byte layout (never the struct's memory layout).
 //   [0] flags: bit0 have_live, bit1 cal_armed, bit2 cal_running

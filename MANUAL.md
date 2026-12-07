@@ -716,7 +716,7 @@ shows as normal.
   scale loses per day, asleep or not; for an Umbra, time matters far more than
   how long it's used each day. 13–15 % suits a stock battery.
 - ② **Calibrate drain** — measures your scale's own figure. Tap **Start**
-  and use the scale as usual. The next day or later — the longer the better —
+  and use the scale as usual. Two days or more later — the longer the better —
   restart it: hold its button to turn it off and on, or put it on the charger
   (that restarts it too). When it comes back, Apollo shows how much it used
   over how long, the drain per day that works out to, and the current
@@ -726,9 +726,14 @@ shows as normal.
   scale to Apollo soon after the restart: a scale left charging first reads
   higher than it was, and the figure comes out low. A scale that comes back
   at or above the level it started from is taken to have run flat first, as
-  one charged from empty has. Less than 3 % used, or under 12 hours, is
-  too little to measure: you see **Calibration incomplete**; start again and
-  leave it longer. The measurement needs Apollo's clock, which is set over
+  one charged from empty has. A measurement needs 10 % used over at least
+  two days. A reading one point off the start is ignored. When the scale
+  shows less than that, the run is not lost: Apollo asks, once per run, and
+  you choose **Keep going** (the run carries on from where it started and
+  completes at the first reading past both limits), **Start over** (a new
+  run from the scale's next sleep) or **Cancel run**. A scale that comes back
+  charged before two days have passed cannot be carried on from: you see
+  **Calibration incomplete**; start again. The measurement needs Apollo's clock, which is set over
   WiFi: with WiFi or time sync off, or before the time has synced, **Start**
   says so and does not start a run. If the scale comes back while Apollo has
   no clock, Apollo waits for one. With still no clock after about half an hour connected, or when the
