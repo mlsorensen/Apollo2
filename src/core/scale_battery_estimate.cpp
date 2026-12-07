@@ -107,6 +107,7 @@ void ScaleBatteryEstimate::on_session_end(bool slept, std::time_t now) {
       // weighed when it was read. Either way it does not outlive the session.
       if (grace_ticks_ != 0) weigh_reading(pct, now);
       held_pct_ = kNotHeld;
+      asked_ = false;  // the next session's short reading asks again, with its own figures
     } else if (slept) {
       // We are putting the scale to sleep and there is still no clock: this
       // is not a sync race. Its gauge re-freezes now, so no later reading
@@ -117,6 +118,7 @@ void ScaleBatteryEstimate::on_session_end(bool slept, std::time_t now) {
       go_live_from_run(pct);
     } else {
       held_pct_ = kNotHeld;  // a link drop: the run goes on, the grace count is kept
+      asked_ = false;
     }
   }
   if (now <= 0) return;  // no trusted clock: nothing to timestamp
@@ -227,7 +229,8 @@ void ScaleBatteryEstimate::weigh_reading(int pct, std::time_t now) {
   if (!enough && !charged) {
     // Too little to measure yet. The run is NOT ended: the level is held for
     // this session's readout, the gauge keeps the stale stamp the run counts
-    // from, and the user is asked once what to do (see kCalibrationShortAsk).
+    // from, and the user is asked what to do, once per session (see
+    // kCalibrationShortAsk).
     held_pct_ = static_cast<uint8_t>(pct);
     grace_ticks_ = 0;  // weighed: no longer waiting for a clock
     if (asked_) return;
@@ -240,9 +243,11 @@ void ScaleBatteryEstimate::weigh_reading(int pct, std::time_t now) {
     dirty_ = true;
     return;
   }
-  // The run ends here: measured, or charged (a charged pack cannot be carried
-  // on from, so one that is too short is reported incomplete).
-  const int rate = enough
+  // The run ends here: measured, or charged. A charged pack cannot be carried
+  // on from (what it does next is another discharge), so its figure is
+  // offered whatever the span, for the user to store or discard. Only one
+  // with no span at all (charged before it was seen again) has no figure.
+  const int rate = span > 0 && drop > 0
       ? clamp_rate(static_cast<int>((drop * kSecondsPerDay + span / 2) / span))
       : kCalibrationTooShort;
   core::logf("ScaleBattery: calibration %d%% over %lds -> %d%%/day\n", drop,
@@ -303,6 +308,11 @@ void ScaleBatteryEstimate::disarm() {
     s_.cal_hours = 0;
   }
   end_run();
+}
+
+int calibration_rate_from(int drop_pct, int hours) {
+  if (drop_pct <= 0 || hours <= 0 || hours >= kCalibrationNoClockHours) return 0;
+  return clamp_rate((drop_pct * 24 + hours / 2) / hours);
 }
 
 int ScaleBatteryEstimate::take_calibration_result() {

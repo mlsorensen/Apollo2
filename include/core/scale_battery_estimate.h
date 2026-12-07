@@ -42,10 +42,13 @@
 //         Past BOTH guard rails (kCalibrationMinSpanS, kCalibrationMinDropPct:
 //         48 h and 10 %) that is the result, offered Store / Discard. Under
 //         them the run STAYS ON from its original start: the level is held for
-//         this session's readout and the user is asked once per run what to
-//         do (kCalibrationShortAsk: keep going, start over, cancel). The rails
-//         can be high because a short reading no longer costs the run. Only a
-//         charged scale under the rails ends as "too short".
+//         this session's readout and the user is asked, once per session,
+//         what to do (kCalibrationShortAsk: keep going, use the figure so far,
+//         start over, cancel). The rails can be high because a short reading
+//         no longer costs the run. A run is never ended as too short: a
+//         charged scale ends it with its figure offered whatever the span
+//         (what the pack does next is another discharge), and only one charged
+//         before it was seen again at all has no figure ("too short").
 //     Arming is the UI's to gate (disabled while the scale's sleep is Off, or
 //     with no synced clock). A pending result is part of the persisted state.
 //     HELD FOR A CLOCK (owner, 2026-12-02): weighing needs the reading AND a
@@ -86,9 +89,13 @@ constexpr uint16_t kCalibrationNoClockHours = 0xFFFF;
 // Handed out by take_calibration_result() only, never stored: a reading showed
 // too little to measure and the run is STILL ON. The UI asks: keep going,
 // start over, or cancel (calibration_drop_pct() / calibration_hours() say how
-// far it has got). In the state it is kCalibrationTooShort with cal_running
-// still set. Asked once per run (RAM: a reboot may ask once more).
+// far it has got; calibration_rate_from() turns those into the figure so far,
+// which the user may take as it stands). In the state it is
+// kCalibrationTooShort with cal_running still set. Asked once per session.
 constexpr int kCalibrationShortAsk = -3;
+// The drain a run's figures give so far, 1..30 %/day (clamped), or 0 when
+// there is nothing to work from.
+int calibration_rate_from(int drop_pct, int hours);
 // How long an ending waits for a clock, in on_hold_tick() calls: the link
 // thread's 100 ms loop, so about 30 minutes of CONNECTED time, added up over
 // link drops. A few seconds cover NTP syncing just after the scale connects;
@@ -189,7 +196,7 @@ class ScaleBatteryEstimate {
   // held reading on, so it also says "this run has seen the scale restart".
   // (As a 15-bit field it still holds kCalibrationClockGraceTicks + 1.)
   uint16_t grace_ticks_ : 15 = 0;
-  uint16_t asked_ : 1 = 0;  // this run's "too short" question has been raised
+  uint16_t asked_ : 1 = 0;  // this session's "too little yet" question has been raised
 };
 static_assert(kCalibrationClockGraceTicks + 1 < (1 << 15), "grace count must fit its field");
 

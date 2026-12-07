@@ -77,18 +77,21 @@ A changed reading does not by itself end a run
   outright: nothing ends, nothing is asked, the gauge stays as it was.
 - A reading under the guard rails (span under 48 h or drop under 10 %) is
   held for the session's readout and the run stays on, counting from its
-  original stale stamp. The user is asked once per run (the memory of having
-  asked is RAM only, so a reboot can ask once more): Keep going, Start over
-  (re-arm: the level in hand goes live and a new run starts at the next
-  sleep) or Cancel run. In the blob the question is the too-short result
+  original stale stamp. The user is shown the figures so far and asked, once
+  per session: Keep going, Use it (store the rate those figures give,
+  `calibration_rate_from`, and end the run), Start over (re-arm: the level
+  in hand goes live and a new run starts at the next sleep) or Cancel run. In the blob the question is the too-short result
   with `cal_running` still set (handed out as `kCalibrationShortAsk`), so
   the layout is unchanged and an older build shows its plain "incomplete".
 - The first reading past both guard rails is the measurement.
-- A scale that comes back charged under the guard rails does end the run as
-  incomplete: a charged pack cannot be carried on from.
+- A scale that comes back charged ends the run, because what the pack does
+  next is another discharge, and its figure is offered whatever the span.
+  Only one charged before it was seen again at all (no span) has no figure;
+  that card offers Start over.
 
-The guard rails can be high because a short reading no longer costs the
-run.
+The guard rails only decide when a run finishes by itself; they squelch
+false endings and never throw a run away. Anything short of them that needs
+a decision is put to the user with its figures.
 A calibration is in one phase at a time: idle, armed, running, or reading
 held (for want of a clock, below, or as too little to measure, above). The stored flags give the first three; a level in hand, kept in RAM for
 the current connection only, makes a running run "ending held". Every way out
@@ -222,7 +225,7 @@ on the bench.
 - 2026-11-13: a run ends at any restart and uses the restart reading when it is below the start; guard rails 24 h / 10 %; drop + hours persisted in the reserved bytes and shown in the modal (issue #12). Before, only a full drain measured and the ending reading was ignored.
 - 2026-11-17: guard rails loosened to 12 h / 3 %: the 24 h / 10 % floors rejected a real 9 % over 48 h run on the bench Umbra (4 %/day) and a morning-to-morning run minutes short of a day.
 - 2026-12-02: a run armed while the gauge is already stale starts at once from that stale period (issue #18, first half); before, it waited for a restart and another sleep. An ending reading with no clock is held for a grace of about 30 minutes of connected time and fails the run, saying why, if no clock arrives; before, it was scored as a full drain. Start is refused, with a modal saying why, unless the clock has synced this boot (the schedule's `ntp_ready()` test): armed without one, a run waited in silence, because a clockless sleep is never stamped stale. Cancel is never gated. The same day the calibration half of the engine was rewritten around one explicit phase and a single finish path, after three rounds of review each found a bug in the previous fix: the phase had been spread over two flags, a counter and a zero test, and a held reading could cross sessions or outlive a doze.
-- 2026-12-07: a short reading no longer ends a run: one point off the start is ignored, anything else under the guard rails leaves the run on and asks the user once. With that, the guard rails went to 48 h / 10 % (from 12 h / 3 %); the 9 % / 48 h bench run that the old 10 % floor rejected is now asked about, and completes if kept going.
+- 2026-12-07: a short reading no longer ends a run: one point off the start is ignored, anything else under the guard rails leaves the run on and asks the user, once per session, with the figure so far theirs to take; a charged scale ends the run with its figure offered whatever the span. With that, the guard rails went to 48 h / 10 % (from 12 h / 3 %); the 9 % / 48 h bench run that the old 10 % floor rejected is now asked about, and completes if kept going.
 
 ### Sources
 

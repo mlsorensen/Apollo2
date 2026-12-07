@@ -727,13 +727,17 @@ shows as normal.
   higher than it was, and the figure comes out low. A scale that comes back
   at or above the level it started from is taken to have run flat first, as
   one charged from empty has. A measurement needs 10 % used over at least
-  two days. A reading one point off the start is ignored. When the scale
-  shows less than that, the run is not lost: Apollo asks, once per run, and
-  you choose **Keep going** (the run carries on from where it started and
-  completes at the first reading past both limits), **Start over** (a new
-  run from the scale's next sleep) or **Cancel run**. A scale that comes back
-  charged before two days have passed cannot be carried on from: you see
-  **Calibration incomplete**; start again. The measurement needs Apollo's clock, which is set over
+  two days before Apollo finishes the run by itself. A reading one point off
+  the start is ignored. When the scale shows less than that, the run is not
+  lost: Apollo shows what it has so far (**Calibration so far**) and you
+  choose **Keep going** (the run carries on from where it started), **Use
+  it** (store the figure as it stands and end the run), **Start over** (a
+  new run from the scale's next sleep) or **Cancel run**. It asks again each
+  time the scale reconnects with too little, until the run completes. A
+  scale that comes back charged ends the run, since what it does next is a
+  new discharge, and its figure is offered whatever the time. Only a scale
+  charged before Apollo saw it again at all has nothing to offer: you see
+  **Calibration incomplete**, with **Start over** on the card. The measurement needs Apollo's clock, which is set over
   WiFi: with WiFi or time sync off, or before the time has synced, **Start**
   says so and does not start a run. If the scale comes back while Apollo has
   no clock, Apollo waits for one. With still no clock after about half an hour connected, or when the

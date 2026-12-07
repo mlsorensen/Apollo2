@@ -271,6 +271,9 @@ void on_cal_keep(lv_event_t* e) {
 void on_cal_restart(lv_event_t* e) {
   static_cast<ui::App*>(lv_event_get_user_data(e))->answer_short_calibration(1);
 }
+void on_cal_use(lv_event_t* e) {
+  static_cast<ui::App*>(lv_event_get_user_data(e))->answer_short_calibration(3);
+}
 void on_cal_stop(lv_event_t* e) {
   static_cast<ui::App*>(lv_event_get_user_data(e))->answer_short_calibration(2);
 }
@@ -2398,16 +2401,23 @@ void App::poll_battery_calibration() {
       else
         std::snprintf(span, sizeof(span), "%d.%d days", bi.cal_hours / 24,
                       (bi.cal_hours % 24) * 10 / 24);
-      char body[260];
+      // The figure so far, the user's to take as it stands (0 = none yet).
+      cal_result_ = core::calibration_rate_from(bi.cal_drop_pct, bi.cal_hours);
+      char so_far[64] = "";
+      if (cal_result_ > 0)
+        std::snprintf(so_far, sizeof(so_far), ": about %d%% per day (the setting is %d%%)",
+                      cal_result_, bi.rate_pct_per_day);
+      char body[300];
       std::snprintf(body, sizeof(body),
-                    "The scale has used %d%% in %s. A measurement needs %d%% "
-                    "over %d days. Keep going carries the run on from where it "
-                    "started. Start over begins a new run at the scale's next sleep.",
-                    bi.cal_drop_pct, span, core::kCalibrationMinDropPct,
+                    "The scale has used %d%% in %s%s. A longer run is more "
+                    "accurate: kept going, it finishes by itself at %d%% over %d "
+                    "days. Start over begins a new run at the scale's next sleep.",
+                    bi.cal_drop_pct, span, so_far, core::kCalibrationMinDropPct,
                     static_cast<int>(core::kCalibrationMinSpanS / 86400));
-      lv_obj_t* card = open_modal("Calibration: too little yet", body);
+      lv_obj_t* card = open_modal("Calibration so far", body);
       lv_obj_t* row = modal_button_row(card);
       modal_button(row, "Keep going", ui::theme::accent(), on_cal_keep, this);
+      if (cal_result_ > 0) modal_button(row, "Use it", ui::theme::rail(), on_cal_use, this);
       modal_button(row, "Start over", ui::theme::rail(), on_cal_restart, this);
       modal_button(row, "Cancel run", ui::theme::rail(), on_cal_stop, this);
       return;
@@ -2420,10 +2430,17 @@ void App::poll_battery_calibration() {
               ? "Apollo had no clock when the scale came back, so the run could "
                 "not be timed. The clock is set over WiFi: check WiFi and Time "
                 "sync, then start again."
-              : "The scale came back charged before the run was long enough to "
-                "measure (2 days). Start again and leave it longer before "
-                "charging.");
-      modal_button(modal_button_row(card), "OK", ui::theme::rail(), on_token_cancel, this);
+              : "The scale came back charged before Apollo had seen it again "
+                "since the run started, so there is no time to measure over. "
+                "Start again.");
+      lv_obj_t* row = modal_button_row(card);
+      // Nothing to choose between when the clock is the problem; otherwise the
+      // next run is one tap away.
+      if (!no_clock) {
+        cal_scale_ = sc;
+        modal_button(row, "Start over", ui::theme::accent(), on_cal_restart, this);
+      }
+      modal_button(row, "OK", ui::theme::rail(), on_token_cancel, this);
       return;
     }
     cal_scale_ = sc;
@@ -2451,9 +2468,14 @@ void App::poll_battery_calibration() {
 
 void App::answer_short_calibration(int choice) {
   // 0 = keep going (nothing to do: the engine left the run on), 1 = start
-  // over (arming restarts the run), 2 = cancel the run.
-  if (cal_scale_ != nullptr && choice != 0) cal_scale_->set_battery_calibration(choice == 1);
+  // over (arming restarts the run), 2 = cancel the run, 3 = take the figure
+  // so far as the setting and end the run.
+  if (cal_scale_ != nullptr && choice != 0) {
+    if (choice == 3 && cal_result_ > 0) cal_scale_->set_battery_drain_rate(cal_result_);
+    cal_scale_->set_battery_calibration(choice == 1);
+  }
   cal_scale_ = nullptr;
+  cal_result_ = -1;
   close_modal();
   update_scale_view();
 }

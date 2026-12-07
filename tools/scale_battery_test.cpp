@@ -469,7 +469,10 @@ int test_calibration_guard_rails() {
     CHECK(v.valid && v.pct == 70 && !v.estimated);  // the real reading, while connected
     CHECK(e.take_calibration_result() == kCalibrationShortAsk);
     CHECK(e.take_calibration_result() == kCalibrationNone);  // once
-    // Keep going: later short readings hold the level and ask nothing more.
+    CHECK(calibration_rate_from(e.calibration_drop_pct(), e.calibration_hours()) ==
+          kScaleDrainMaxPctPerDay);  // 30 % in 11 h, clamped: the user's to take or not
+    // Keep going: later short readings in this session hold the level and ask
+    // nothing more.
     e.on_reading(62, kT0 + 40 * kHour);
     CHECK(e.take_calibration_result() == kCalibrationNone && e.state().cal_running);
     // The session ends: the held level goes with it, the run and its start
@@ -478,7 +481,14 @@ int test_calibration_guard_rails() {
     CHECK(!e.calibration_end_held() && e.state().cal_running);
     CHECK(e.state().stale_since == static_cast<uint32_t>(kT0));
     CHECK(e.state().last_seen == static_cast<uint32_t>(kT0 + 41 * kHour));
+    CHECK(calibration_rate_from(9, 48) == 5 && calibration_rate_from(0, 48) == 0 &&
+          calibration_rate_from(9, 0) == 0 && calibration_rate_from(1, 2000) == 1);
     CHECK(e.view(kT0 + 41 * kHour).estimated);
+    // The next session's short reading asks again, with its own figures.
+    e.on_reading(61, kT0 + 42 * kHour);
+    CHECK(e.take_calibration_result() == kCalibrationShortAsk);
+    CHECK(e.calibration_drop_pct() == 39 && e.calibration_hours() == 42);
+    e.on_session_end(true, kT0 + 43 * kHour);
     // The first reading past both limits is the measurement, from the
     // original start: 45 % over 48 h.
     e.on_reading(55, kT0 + 2 * kDay);
@@ -559,8 +569,9 @@ int test_calibration_guard_rails() {
     CHECK(b.take_calibration_result() == kCalibrationShortAsk);
     CHECK(b.take_calibration_result() == kCalibrationNone);
   }
-  // Came back charged before the run was long enough: a charged pack cannot
-  // be carried on from, so this one does end as incomplete.
+  // Came back charged inside the guard rails: a charged pack cannot be
+  // carried on from, so the run ends, with its figure offered all the same
+  // (60 % over the day to "last seen", clamped).
   {
     ScaleBatteryEstimate e;
     e.on_reading(60);
@@ -568,8 +579,18 @@ int test_calibration_guard_rails() {
     e.on_session_end(true, kT0);
     e.on_session_end(true, kT0 + kDay);
     e.on_reading(100, kT0 + kDay + kHour);
-    CHECK(e.take_calibration_result() == kCalibrationTooShort);
+    CHECK(e.calibration_drop_pct() == 60 && e.calibration_hours() == 24);
+    CHECK(e.take_calibration_result() == kScaleDrainMaxPctPerDay);
     CHECK(!e.armed() && e.state().stale_since == 0 && e.state().live_pct == 100);
+  }
+  // Charged before it was seen again at all: no span, so no figure.
+  {
+    ScaleBatteryEstimate e;
+    e.on_reading(60);
+    e.arm();
+    e.on_session_end(true, kT0);
+    e.on_reading(100, kT0 + kHour);
+    CHECK(e.take_calibration_result() == kCalibrationTooShort && !e.armed());
   }
   return 0;
 }
