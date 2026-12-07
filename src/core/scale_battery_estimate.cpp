@@ -48,6 +48,11 @@ void ScaleBatteryEstimate::load(const ScaleBatteryState& s) {
   // Armed on a gauge that was already stale, by a build that waited for the
   // next sleep (before v1.5): the run starts now, as arm() starts it today.
   if (s_.cal_armed && !s_.cal_running && stale) start_run();
+  // One line per boot, so the stored state can be read from the log.
+  if (s_.have_live)
+    core::logf("ScaleBattery: loaded %s at %d%%, rate %d%%/day, calibration %s (start %d%%)\n",
+               stale ? "stale" : "live", s_.live_pct, s_.rate,
+               s_.cal_running ? "running" : s_.cal_armed ? "armed" : "idle", s_.cal_start_pct);
   dirty_ = false;
 }
 
