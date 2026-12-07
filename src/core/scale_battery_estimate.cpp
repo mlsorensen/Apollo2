@@ -48,8 +48,6 @@ void ScaleBatteryEstimate::load(const ScaleBatteryState& s) {
   // Armed on a gauge that was already stale, by a build that waited for the
   // next sleep (before v1.5): the run starts now, as arm() starts it today.
   if (s_.cal_armed && !s_.cal_running && stale) start_run();
-  // A question stored but not yet put to the user counts as asked.
-  asked_ = s_.cal_running && s_.cal_result == kCalibrationTooShort;
   dirty_ = false;
 }
 
@@ -86,11 +84,14 @@ void ScaleBatteryEstimate::on_reading(int pct, std::time_t now) {
   const int off = pct - s_.cal_start_pct;
   if (!held && off >= -1 && off <= 1) return;
   if (now <= 0) {
+    // A level already weighed as too little is only refreshed for the readout:
+    // losing the clock afterwards must not start a wait that could fail the run.
+    const bool weighed = held && grace_ticks_ == 0;
     if (!held)
       core::logf("ScaleBattery: calibration reading held, no clock yet (%d%% -> %d%%)\n",
                  s_.live_pct, pct);
     held_pct_ = static_cast<uint8_t>(pct);  // the level in hand; the gauge stays stale
-    if (grace_ticks_ == 0) grace_ticks_ = 1;  // non-zero = waiting for a clock
+    if (!weighed && grace_ticks_ == 0) grace_ticks_ = 1;  // non-zero = waiting for a clock
     return;
   }
   weigh_reading(pct, now);
@@ -108,7 +109,7 @@ void ScaleBatteryEstimate::on_session_end(bool slept, std::time_t now) {
       if (grace_ticks_ != 0) weigh_reading(pct, now);
       held_pct_ = kNotHeld;
       asked_ = false;  // the next session's short reading asks again, with its own figures
-    } else if (slept) {
+    } else if (slept && grace_ticks_ != 0) {
       // We are putting the scale to sleep and there is still no clock: this
       // is not a sync race. Its gauge re-freezes now, so no later reading
       // could be tied to this restart either. The gauge is left LIVE at the
@@ -117,7 +118,9 @@ void ScaleBatteryEstimate::on_session_end(bool slept, std::time_t now) {
       fail_run_no_clock();
       go_live_from_run(pct);
     } else {
-      held_pct_ = kNotHeld;  // a link drop: the run goes on, the grace count is kept
+      // A link drop, or a level already weighed as too little: the run goes
+      // on, and a grace count is kept.
+      held_pct_ = kNotHeld;
       asked_ = false;
     }
   }
@@ -210,10 +213,18 @@ void ScaleBatteryEstimate::weigh_reading(int pct, std::time_t now) {
   // back charged and the pack is taken to have run flat when last seen.
   // A clock at or before the stale stamp (it stepped back) measures nothing.
   const std::time_t stale = static_cast<std::time_t>(s_.stale_since);
-  const bool charged = pct >= s_.cal_start_pct + 2;
+  // A level already weighed in this session, and now one two or more above
+  // it: the scale is charging in view. The run ends on the level it had
+  // before the charge, a real measurement, not on a guess that it ran flat.
+  const bool weighed = held_pct_ != kNotHeld && grace_ticks_ == 0;
+  const bool charging = weighed && pct >= held_pct_ + 2;
+  const bool charged = charging || pct >= s_.cal_start_pct + 2;
   std::time_t span = 0;
   int drop = 0;
-  if (charged) {
+  if (charging) {
+    if (now > stale) span = now - stale;
+    drop = s_.cal_start_pct - held_pct_;
+  } else if (charged) {
     span = static_cast<std::time_t>(s_.last_seen) - stale;
     drop = s_.cal_start_pct;
   } else if (now > stale) {

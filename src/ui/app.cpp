@@ -274,6 +274,9 @@ void on_cal_restart(lv_event_t* e) {
 void on_cal_use(lv_event_t* e) {
   static_cast<ui::App*>(lv_event_get_user_data(e))->answer_short_calibration(3);
 }
+void on_cal_again(lv_event_t* e) {
+  static_cast<ui::App*>(lv_event_get_user_data(e))->answer_short_calibration(4);
+}
 void on_cal_stop(lv_event_t* e) {
   static_cast<ui::App*>(lv_event_get_user_data(e))->answer_short_calibration(2);
 }
@@ -2396,7 +2399,9 @@ void App::poll_battery_calibration() {
       cal_scale_ = sc;
       const core::ScaleBatteryInfo bi = sc->battery_info();
       char span[24];
-      if (bi.cal_hours < 48)
+      if (bi.cal_hours < 1)
+        std::snprintf(span, sizeof(span), "under an hour");
+      else if (bi.cal_hours < 48)
         std::snprintf(span, sizeof(span), "%d hours", bi.cal_hours);
       else
         std::snprintf(span, sizeof(span), "%d.%d days", bi.cal_hours / 24,
@@ -2430,17 +2435,16 @@ void App::poll_battery_calibration() {
               ? "Apollo had no clock when the scale came back, so the run could "
                 "not be timed. The clock is set over WiFi: check WiFi and Time "
                 "sync, then start again."
-              : "The scale came back charged before Apollo had seen it again "
-                "since the run started, so there is no time to measure over. "
+              : "The scale was charged before there was anything to measure. "
                 "Start again.");
       lv_obj_t* row = modal_button_row(card);
       // Nothing to choose between when the clock is the problem; otherwise the
       // next run is one tap away.
       if (!no_clock) {
         cal_scale_ = sc;
-        modal_button(row, "Start over", ui::theme::accent(), on_cal_restart, this);
+        modal_button(row, "Start over", ui::theme::accent(), on_cal_again, this);
       }
-      modal_button(row, "OK", ui::theme::rail(), on_token_cancel, this);
+      modal_button(row, "OK", ui::theme::rail(), on_cal_keep, this);
       return;
     }
     cal_scale_ = sc;
@@ -2467,16 +2471,42 @@ void App::poll_battery_calibration() {
 }
 
 void App::answer_short_calibration(int choice) {
-  // 0 = keep going (nothing to do: the engine left the run on), 1 = start
-  // over (arming restarts the run), 2 = cancel the run, 3 = take the figure
-  // so far as the setting and end the run.
-  if (cal_scale_ != nullptr && choice != 0) {
-    if (choice == 3 && cal_result_ > 0) cal_scale_->set_battery_drain_rate(cal_result_);
-    cal_scale_->set_battery_calibration(choice == 1);
-  }
+  // 0 = keep going / OK (nothing to do), 1 = start over (arming restarts the
+  // run), 2 = cancel the run, 3 = take the figure so far as the setting and
+  // end the run, 4 = start a new run from the "incomplete" card (its run has
+  // already ended).
+  core::IScale* sc = cal_scale_;
   cal_scale_ = nullptr;
   cal_result_ = -1;
   close_modal();
+  // The card can sit through sessions. If the run has ended meanwhile, its
+  // result is waiting and nothing here may touch it.
+  const core::ScaleBatteryInfo bi = sc != nullptr ? sc->battery_info() : core::ScaleBatteryInfo{};
+  if (sc != nullptr && choice == 4) {
+    if (!bi.armed && !bi.sleep_off && ntp_ready())
+      sc->set_battery_calibration(true);
+    else if (!bi.armed)
+      show_toast("Starting needs the clock set and the scale's sleep on.");
+  } else if (sc != nullptr && bi.armed) {
+    // A newer question for the same run is answered by this choice too; the
+    // figures are read fresh, not from when the card was drawn.
+    (void)sc->take_battery_calibration_result();
+    const int rate = core::calibration_rate_from(bi.cal_drop_pct, bi.cal_hours);
+    if (choice == 1) {
+      // A new run needs what Start needs, and the scale in hand for its level
+      // (re-armed with the scale away, the old run would simply start again).
+      if (sc->snapshot().connected && !bi.sleep_off && ntp_ready())
+        sc->set_battery_calibration(true);
+      else
+        show_toast("Start over needs the scale connected and the clock set. "
+                   "The run was kept.");
+    } else if (choice == 2) {
+      sc->set_battery_calibration(false);
+    } else if (choice == 3 && rate > 0) {
+      sc->set_battery_drain_rate(rate);
+      sc->set_battery_calibration(false);
+    }
+  }
   update_scale_view();
 }
 

@@ -583,6 +583,49 @@ int test_calibration_guard_rails() {
     CHECK(e.take_calibration_result() == kScaleDrainMaxPctPerDay);
     CHECK(!e.armed() && e.state().stale_since == 0 && e.state().live_pct == 100);
   }
+  // Review cases (2026-12-07).
+  // Kept going, then put on the charger in the same session: the scale is
+  // charging in view, so the run ends on the level it had before the charge
+  // (3 % over 20 h), not as "ran flat", and not with no figure.
+  {
+    ScaleBatteryEstimate e;
+    e.on_reading(55);
+    e.arm();
+    e.on_session_end(true, kT0);
+    e.on_reading(52, kT0 + 20 * kHour);
+    CHECK(e.take_calibration_result() == kCalibrationShortAsk);
+    e.on_reading(53, kT0 + 20 * kHour);  // flicker around the level in hand
+    CHECK(e.state().cal_running);
+    e.on_reading(55, kT0 + 20 * kHour + 600);  // two above the 53 in hand
+    CHECK(!e.armed() && e.state().stale_since == 0 && e.state().live_pct == 55);
+    CHECK(e.calibration_drop_pct() == 2 && e.calibration_hours() == 20);
+    CHECK(e.take_calibration_result() == 2);  // 2 % in 20 h
+  }
+  // A level weighed as too little, then the clock goes away (WiFi or time
+  // sync switched off): neither a later reading nor our own sleep command
+  // may fail the run as "no clock".
+  {
+    ScaleBatteryEstimate e = running_from(80, kT0);
+    e.on_reading(75, kT0 + 4 * kDay);
+    CHECK(e.take_calibration_result() == kCalibrationShortAsk);
+    e.on_reading(74, 0);
+    for (int i = 0; i < kCalibrationClockGraceTicks + 5; ++i) e.on_hold_tick(0);
+    CHECK(e.state().cal_running && e.view(0).pct == 74);
+    e.on_session_end(true, 0);
+    CHECK(e.state().cal_running && !e.calibration_end_held());
+    CHECK(e.take_calibration_result() == kCalibrationNone);
+  }
+  // A question stored before a reboot does not pin its figures: the next
+  // reading refreshes them.
+  {
+    ScaleBatteryEstimate e = running_from(80, kT0);
+    e.on_reading(77, kT0 + 4 * kDay);
+    ScaleBatteryEstimate b;
+    b.load(e.state());
+    b.on_reading(72, kT0 + 5 * kDay);
+    CHECK(b.calibration_drop_pct() == 8 && b.calibration_hours() == 120);
+    CHECK(b.take_calibration_result() == kCalibrationShortAsk);
+  }
   // Charged before it was seen again at all: no span, so no figure.
   {
     ScaleBatteryEstimate e;

@@ -32,7 +32,8 @@ stale ones):
   optional user-armed calibration that measures the next stale period (or
   the current one, when armed while already stale) up to the scale's next
   restart and offers the result; a reading under 48 h or under 10 % of drop
-  leaves the run on and asks the user (keep going, start over, cancel), and
+  leaves the run on and asks the user (keep going, use the figure so far,
+  start over, cancel), and
   a run whose ending reading could not be timed for want of a clock is
   reported as incomplete, never guessed at
   ([how](#dd-calibration), [why not
@@ -88,6 +89,13 @@ A changed reading does not by itself end a run
   next is another discharge, and its figure is offered whatever the span.
   Only one charged before it was seen again at all (no span) has no figure;
   that card offers Start over.
+- A scale seen charging (two or more above a level already weighed in the
+  same session) ends the run on that level: a real measurement, not the
+  ran-flat guess.
+- Start over from the card needs what Start needs (clock, sleep not Off) and
+  the scale connected, so there is a level to start from; otherwise the run
+  is kept and a toast says so. A card answered after its run has ended
+  touches nothing: the finished result is offered next.
 
 The guard rails only decide when a run finishes by itself; they squelch
 false endings and never throw a run away. Anything short of them that needs

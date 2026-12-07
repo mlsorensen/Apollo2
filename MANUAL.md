@@ -725,8 +725,8 @@ shows as normal.
   measurement counts from that sleep, so no extra night is needed. Connect the
   scale to Apollo soon after the restart: a scale left charging first reads
   higher than it was, and the figure comes out low. A scale that comes back
-  at or above the level it started from is taken to have run flat first, as
-  one charged from empty has. A measurement needs 10 % used over at least
+  two or more points above the level it started from is taken to have run
+  flat first, as one charged from empty has. A measurement needs 10 % used over at least
   two days before Apollo finishes the run by itself. A reading one point off
   the start is ignored. When the scale shows less than that, the run is not
   lost: Apollo shows what it has so far (**Calibration so far**) and you

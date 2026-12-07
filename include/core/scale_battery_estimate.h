@@ -48,7 +48,9 @@
 //         no longer costs the run. A run is never ended as too short: a
 //         charged scale ends it with its figure offered whatever the span
 //         (what the pack does next is another discharge), and only one charged
-//         before it was seen again at all has no figure ("too short").
+//         before it was seen again at all has no figure ("too short"). A
+//         scale seen CHARGING (two or more above a level already weighed in
+//         this session) ends the run on that level, a real measurement.
 //     Arming is the UI's to gate (disabled while the scale's sleep is Off, or
 //     with no synced clock). A pending result is part of the persisted state.
 //     HELD FOR A CLOCK (owner, 2026-12-02): weighing needs the reading AND a
@@ -191,9 +193,9 @@ class ScaleBatteryEstimate {
   ScaleBatteryState s_;
   bool dirty_ = false;
   // RAM only, in the padding after dirty_ (the object stays 24 bytes).
-  uint8_t held_pct_ = kNotHeld;  // the ending reading in hand, this session only
-  // on_hold_tick() calls this run has spent held; non-zero from the first
-  // held reading on, so it also says "this run has seen the scale restart".
+  uint8_t held_pct_ = kNotHeld;  // the reading in hand, this session only
+  // on_hold_tick() calls this run has spent waiting for a clock; non-zero
+  // while a held level is waiting for one (zero = held as weighed, too little).
   // (As a 15-bit field it still holds kCalibrationClockGraceTicks + 1.)
   uint16_t grace_ticks_ : 15 = 0;
   uint16_t asked_ : 1 = 0;  // this session's "too little yet" question has been raised
