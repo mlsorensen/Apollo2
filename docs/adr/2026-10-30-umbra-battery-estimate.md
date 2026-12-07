@@ -97,6 +97,14 @@ A changed reading does not by itself end a run
   is kept and a toast says so. A card answered after its run has ended
   touches nothing: the finished result is offered next.
 
+A run may not start above 95 % (`kCalibrationMaxStartPct`): a recharge is
+recognised by reading two or more above the start, so a run started near
+full would come back from flat-and-recharged reading the same as it started,
+which is also what a stuck gauge reads, and the run would be lost in
+silence. The UI refuses Start with the reason; the engine also leaves an
+armed run waiting if the scale was charged up before the sleep that would
+have started it. The margin under 98 allows for a charge that stops short.
+
 The guard rails only decide when a run finishes by itself; they squelch
 false endings and never throw a run away. Anything short of them that needs
 a decision is put to the user with its figures.
@@ -233,6 +241,7 @@ on the bench.
 - 2026-11-13: a run ends at any restart and uses the restart reading when it is below the start; guard rails 24 h / 10 %; drop + hours persisted in the reserved bytes and shown in the modal (issue #12). Before, only a full drain measured and the ending reading was ignored.
 - 2026-11-17: guard rails loosened to 12 h / 3 %: the 24 h / 10 % floors rejected a real 9 % over 48 h run on the bench Umbra (4 %/day) and a morning-to-morning run minutes short of a day.
 - 2026-12-02: a run armed while the gauge is already stale starts at once from that stale period (issue #18, first half); before, it waited for a restart and another sleep. An ending reading with no clock is held for a grace of about 30 minutes of connected time and fails the run, saying why, if no clock arrives; before, it was scored as a full drain. Start is refused, with a modal saying why, unless the clock has synced this boot (the schedule's `ntp_ready()` test): armed without one, a run waited in silence, because a clockless sleep is never stamped stale. Cancel is never gated. The same day the calibration half of the engine was rewritten around one explicit phase and a single finish path, after three rounds of review each found a bug in the previous fix: the phase had been spread over two flags, a counter and a zero test, and a held reading could cross sessions or outlive a doze.
+- 2026-12-07: a run may not start above 95 %, so a full-drain run can always see its recharge.
 - 2026-12-07: a short reading no longer ends a run: one point off the start is ignored, anything else under the guard rails leaves the run on and asks the user, once per session, with the figure so far theirs to take; a charged scale ends the run with its figure offered whatever the span. With that, the guard rails went to 48 h / 10 % (from 12 h / 3 %); the 9 % / 48 h bench run that the old 10 % floor rejected is now asked about, and completes if kept going.
 
 ### Sources

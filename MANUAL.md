@@ -726,7 +726,10 @@ shows as normal.
   scale to Apollo soon after the restart: a scale left charging first reads
   higher than it was, and the figure comes out low. A scale that comes back
   two or more points above the level it started from is taken to have run
-  flat first, as one charged from empty has. A measurement needs 10 % used over at least
+  flat first, as one charged from empty has. For that reason **Start** is
+  refused while the scale reads above 95 %: started from a full charge, a
+  recharge would read the same as the start and could not be told from a
+  stuck reading. Use the scale until it reads 95 % or lower, then start. A measurement needs 10 % used over at least
   two days before Apollo finishes the run by itself. A reading one point off
   the start is ignored. When the scale shows less than that, the run is not
   lost: Apollo shows what it has so far (**Calibration so far**) and you

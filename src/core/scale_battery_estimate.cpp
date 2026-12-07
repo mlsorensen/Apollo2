@@ -137,7 +137,13 @@ void ScaleBatteryEstimate::on_session_end(bool slept, std::time_t now) {
   if (slept && s_.have_live && s_.stale_since == 0) {
     s_.stale_since = static_cast<uint32_t>(now);
     core::logf("ScaleBattery: stale at %d%%\n", s_.live_pct);
-    if (cal_phase() == CalPhase::kArmed) start_run();
+    // Armed, then charged up before this sleep: too full to start from (see
+    // kCalibrationMaxStartPct). It stays armed and starts at a later sleep.
+    if (cal_phase() == CalPhase::kArmed) {
+      if (s_.live_pct <= kCalibrationMaxStartPct) start_run();
+      else core::logf("ScaleBattery: calibration waits, %d%% is too full to start from\n",
+                      s_.live_pct);
+    }
   }
   dirty_ = true;
 }

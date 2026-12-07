@@ -248,6 +248,9 @@ int main() {
   ok &= cal_start("renders/scale_battery_cal_noclock_800x480.png");
   network.set_synced(true);
   ok &= cal_start("renders/scale_battery_cal_start_800x480.png");
+  scale.set_calibration_level(100);  // a full pack: Start is refused
+  ok &= cal_start("renders/scale_battery_cal_full_800x480.png");
+  scale.set_calibration_level(62);
   network.set_synced(false);
   scale.set_calibration_result(8);
   ok &= r({800, 480}, "renders/scale_battery_cal_800x480.png", 1, ui::kSectionScaleDevice);

@@ -139,21 +139,21 @@ int test_no_clock() {
 
 int test_calibration() {
   ScaleBatteryEstimate e;
-  e.on_reading(100);
+  e.on_reading(95);
   e.arm();
   CHECK(e.armed());
   CHECK(e.take_calibration_result() == kCalibrationNone);
-  e.on_session_end(true, kT0);  // goes stale at 100: the run starts
-  CHECK(e.state().cal_running && e.state().cal_start_pct == 100);
+  e.on_session_end(true, kT0);  // goes stale at 95: the run starts
+  CHECK(e.state().cal_running && e.state().cal_start_pct == 95);
   for (int d = 1; d <= 12; ++d) {
-    e.on_reading(100);  // frozen every morning
+    e.on_reading(95);  // frozen every morning
     e.on_session_end(true, kT0 + d * kDay);
   }
   // Dead after day 12's session; plugged in later — the changed reading ends
-  // it. Plugged-in readings are inflated, but 28 is still below the start, so
+  // it. Plugged-in readings are inflated, but 23 is still below the start, so
   // it is taken as the measurement: 72 % over the 15 days to this reading.
   CHECK(e.take_calibration_result() == kCalibrationNone);
-  e.on_reading(28, kT0 + 15 * kDay);
+  e.on_reading(23, kT0 + 15 * kDay);
   CHECK(e.state().cal_result == 5);  // pending, so a reboot keeps it
   CHECK(e.calibration_drop_pct() == 72 && e.calibration_hours() == 15 * 24);
   e.take_dirty();
@@ -180,19 +180,19 @@ int test_calibration_ending_without_clock() {
   // The ending reading comes with no trusted clock: it is held back, and the
   // gauge stays stale, until the clock is there in the same connection.
   {
-    ScaleBatteryEstimate e = running_from(100, kT0);
-    e.on_reading(28);  // now = 0: NTP late
+    ScaleBatteryEstimate e = running_from(95, kT0);
+    e.on_reading(23);  // now = 0: NTP late
     CHECK(e.take_calibration_result() == kCalibrationNone);
     CHECK(e.calibration_end_held());
     CHECK(e.armed() && e.state().cal_running && e.state().stale_since != 0);
-    CHECK(e.state().live_pct == 100);
-    e.on_reading(28);  // still no clock
+    CHECK(e.state().live_pct == 95);
+    e.on_reading(23);  // still no clock
     CHECK(e.take_calibration_result() == kCalibrationNone);
-    e.on_reading(28, kT0 + 15 * kDay);  // a reading after the sync: scored as usual
+    e.on_reading(23, kT0 + 15 * kDay);  // a reading after the sync: scored as usual
     CHECK(e.calibration_drop_pct() == 72 && e.calibration_hours() == 15 * 24);
     CHECK(e.take_calibration_result() == 5);
     CHECK(!e.armed() && !e.calibration_end_held());
-    CHECK(e.state().stale_since == 0 && e.state().live_pct == 28);
+    CHECK(e.state().stale_since == 0 && e.state().live_pct == 23);
   }
   // NTP lands a few seconds after the scale: the grace tick scores the run
   // from the level in hand, without waiting for the scale to report again.
@@ -218,7 +218,7 @@ int test_calibration_ending_without_clock() {
   // why; it is never scored as a full drain. The gauge goes live at the level
   // in hand, since the restart is known.
   {
-    ScaleBatteryEstimate e = running_from(100, kT0);
+    ScaleBatteryEstimate e = running_from(95, kT0);
     e.on_reading(60);
     for (int i = 0; i < kCalibrationClockGraceTicks - 1; ++i) e.on_hold_tick(0);
     CHECK(e.armed() && e.state().cal_running);  // still inside the grace
@@ -320,7 +320,7 @@ int test_calibration_ending_without_clock() {
   // Cancel while an ending is held: nothing fails later, and the gauge goes
   // live at the level in hand.
   {
-    ScaleBatteryEstimate e = running_from(100, kT0);
+    ScaleBatteryEstimate e = running_from(95, kT0);
     e.on_reading(90);
     e.disarm();
     CHECK(!e.armed() && !e.calibration_end_held());
@@ -406,47 +406,47 @@ int test_calibration_ending_without_clock() {
   e.on_reading(100, kT0 + 31 * kDay);
   CHECK(e.calibration_drop_pct() == 80 && e.calibration_hours() == 10 * 24);
   CHECK(e.take_calibration_result() == 8);
-  // Armed at 100 and charged back to exactly 100 while Apollo wasn't looking:
+  // Armed at 95 and charged back to exactly 95 while Apollo wasn't looking:
   // the frozen value repeats, and the first real tick down is one point off
   // the start: flicker, so the run just goes on.
-  e.on_reading(100);
+  e.on_reading(95);
   e.arm();
   e.on_session_end(true, kT0 + 40 * kDay);
-  e.on_reading(100, kT0 + 52 * kDay);
+  e.on_reading(95, kT0 + 52 * kDay);
   CHECK(e.take_calibration_result() == kCalibrationNone);
-  e.on_reading(99, kT0 + 52 * kDay);
+  e.on_reading(94, kT0 + 52 * kDay);
   CHECK(e.take_calibration_result() == kCalibrationNone);
   CHECK(e.state().cal_running && e.view(kT0 + 52 * kDay).estimated);
   return 0;
 }
 
 int test_calibration_from_restart_reading() {
-  // Owner's case: armed at 100 %, the scale restarted (re-pairing, or its
-  // button) after 13.8 days and reads 7 % live: 93 % over 13.8 days = 6.7.
+  // Owner's case: armed at 95 %, the scale restarted (re-pairing, or its
+  // button) after 13.8 days and reads 2 % live: 93 % over 13.8 days = 6.7.
   ScaleBatteryEstimate e;
-  e.on_reading(100);
+  e.on_reading(95);
   e.arm();
   e.on_session_end(true, kT0);
-  e.on_reading(100);
+  e.on_reading(95);
   e.on_session_end(true, kT0 + 13 * kDay);
   const std::time_t end = kT0 + 13 * kDay + 19 * kHour;
-  e.on_reading(7, end);
+  e.on_reading(2, end);
   CHECK(e.calibration_drop_pct() == 93 && e.calibration_hours() == 13 * 24 + 19);
   CHECK(e.take_calibration_result() == 7);
-  CHECK(!e.armed() && e.state().stale_since == 0 && e.state().live_pct == 7);
-  // Re-armed from the live 7 %: the next run measures from there.
+  CHECK(!e.armed() && e.state().stale_since == 0 && e.state().live_pct == 2);
+  // Re-armed from the live 2 %: the next run measures from there.
   e.arm();
   CHECK(e.calibration_drop_pct() == 0 && e.calibration_hours() == 0);
   e.on_session_end(true, end + kHour);
-  CHECK(e.state().cal_running && e.state().cal_start_pct == 7);
+  CHECK(e.state().cal_running && e.state().cal_start_pct == 2);
   return 0;
 }
 
 int test_calibration_guard_rails() {
   // Exactly at both limits: accepted (10 % over 48 h = 5 %/day).
   {
-    ScaleBatteryEstimate e = running_from(100, kT0);
-    e.on_reading(90, kT0 + 2 * kDay);
+    ScaleBatteryEstimate e = running_from(95, kT0);
+    e.on_reading(85, kT0 + 2 * kDay);
     CHECK(e.take_calibration_result() == 5);
     CHECK(!e.armed() && e.state().stale_since == 0);
   }
@@ -455,25 +455,25 @@ int test_calibration_guard_rails() {
   // question is raised with how far the run has got.
   {
     ScaleBatteryEstimate e;
-    e.on_reading(100);
+    e.on_reading(95);
     e.arm();
     e.on_session_end(true, kT0);
     e.take_dirty();
-    e.on_reading(70, kT0 + 11 * kHour);
+    e.on_reading(65, kT0 + 11 * kHour);
     CHECK(e.armed() && e.state().cal_running && e.calibration_end_held());
-    CHECK(e.state().stale_since == static_cast<uint32_t>(kT0) && e.state().live_pct == 100);
+    CHECK(e.state().stale_since == static_cast<uint32_t>(kT0) && e.state().live_pct == 95);
     CHECK(e.state().cal_result == kCalibrationTooShort);  // what the blob stores
     CHECK(e.take_dirty());                                // so a reboot still asks
     CHECK(e.calibration_drop_pct() == 30 && e.calibration_hours() == 11);
     const ScaleBatteryView v = e.view(kT0 + 11 * kHour);
-    CHECK(v.valid && v.pct == 70 && !v.estimated);  // the real reading, while connected
+    CHECK(v.valid && v.pct == 65 && !v.estimated);  // the real reading, while connected
     CHECK(e.take_calibration_result() == kCalibrationShortAsk);
     CHECK(e.take_calibration_result() == kCalibrationNone);  // once
     CHECK(calibration_rate_from(e.calibration_drop_pct(), e.calibration_hours()) ==
           kScaleDrainMaxPctPerDay);  // 30 % in 11 h, clamped: the user's to take or not
     // Keep going: later short readings in this session hold the level and ask
     // nothing more.
-    e.on_reading(62, kT0 + 40 * kHour);
+    e.on_reading(57, kT0 + 40 * kHour);
     CHECK(e.take_calibration_result() == kCalibrationNone && e.state().cal_running);
     // The session ends: the held level goes with it, the run and its start
     // stay, and the readout is the estimate again.
@@ -485,16 +485,16 @@ int test_calibration_guard_rails() {
           calibration_rate_from(9, 0) == 0 && calibration_rate_from(1, 2000) == 1);
     CHECK(e.view(kT0 + 41 * kHour).estimated);
     // The next session's short reading asks again, with its own figures.
-    e.on_reading(61, kT0 + 42 * kHour);
+    e.on_reading(56, kT0 + 42 * kHour);
     CHECK(e.take_calibration_result() == kCalibrationShortAsk);
     CHECK(e.calibration_drop_pct() == 39 && e.calibration_hours() == 42);
     e.on_session_end(true, kT0 + 43 * kHour);
     // The first reading past both limits is the measurement, from the
     // original start: 45 % over 48 h.
-    e.on_reading(55, kT0 + 2 * kDay);
+    e.on_reading(50, kT0 + 2 * kDay);
     CHECK(e.calibration_drop_pct() == 45 && e.calibration_hours() == 48);
     CHECK(e.take_calibration_result() == 23);
-    CHECK(!e.armed() && e.state().stale_since == 0 && e.state().live_pct == 55);
+    CHECK(!e.armed() && e.state().stale_since == 0 && e.state().live_pct == 50);
   }
   // Under 10 % of drop, however long: asked, not ended. The bench run of
   // 2026-11-17 (9 % over 48.1 h) is this case since the limits went to
@@ -626,6 +626,30 @@ int test_calibration_guard_rails() {
     CHECK(b.calibration_drop_pct() == 8 && b.calibration_hours() == 120);
     CHECK(b.take_calibration_result() == kCalibrationShortAsk);
   }
+  // Too full to start from: a run armed live and then charged up before the
+  // sleep stays armed and starts at a later sleep, once the level allows.
+  {
+    ScaleBatteryEstimate e;
+    e.on_reading(90);
+    CHECK(e.start_level_pct() == 90);
+    e.arm();
+    e.on_reading(100);
+    CHECK(e.start_level_pct() == 100);
+    e.on_session_end(true, kT0);
+    CHECK(e.armed() && !e.state().cal_running);
+    e.on_reading(kCalibrationMaxStartPct);  // used down to the limit: live again
+    e.on_session_end(true, kT0 + kDay);
+    CHECK(e.state().cal_running && e.state().cal_start_pct == kCalibrationMaxStartPct);
+    CHECK(e.state().stale_since == static_cast<uint32_t>(kT0 + kDay));
+  }
+  {
+    ScaleBatteryEstimate e;
+    CHECK(e.start_level_pct() == -1);
+    e.on_reading(kCalibrationMaxStartPct);
+    e.arm();
+    e.on_session_end(true, kT0);
+    CHECK(e.state().cal_running && e.state().cal_start_pct == kCalibrationMaxStartPct);
+  }
   // Charged before it was seen again at all: no span, so no figure.
   {
     ScaleBatteryEstimate e;
@@ -666,10 +690,10 @@ int test_calibration_flicker_above_start_is_not_a_charge() {
 
 int test_calibration_pending_detail_round_trip() {
   ScaleBatteryEstimate e;
-  e.on_reading(100);
+  e.on_reading(95);
   e.arm();
   e.on_session_end(true, kT0);
-  e.on_reading(40, kT0 + 6 * kDay);  // 60 % / 6 days
+  e.on_reading(35, kT0 + 6 * kDay);  // 60 % / 6 days
   uint8_t blob[kScaleBatteryBlobLen];
   pack_scale_battery(e.state(), kMac, blob);
   ScaleBatteryState s;
@@ -686,14 +710,14 @@ int test_calibration_old_tail() {
   // (kept as the old ending of test_calibration: the pending result is handed
   // out once and persisted)
   ScaleBatteryEstimate e;
-  e.on_reading(100);
+  e.on_reading(95);
   e.arm();
   e.on_session_end(true, kT0);
   for (int d = 1; d <= 12; ++d) {
-    e.on_reading(100);
+    e.on_reading(95);
     e.on_session_end(true, kT0 + d * kDay);
   }
-  e.on_reading(28, kT0 + 15 * kDay);
+  e.on_reading(23, kT0 + 15 * kDay);
   CHECK(e.state().cal_result == 5);  // pending, so a reboot keeps it
   e.take_dirty();
   CHECK(e.take_calibration_result() == 5);  // 72 % / 15 days = 4.8
@@ -707,7 +731,7 @@ int test_calibration_too_short_is_asked() {
   // Armed, slept once, restarted an hour later well down: too soon to
   // measure. The user is asked; the run is not thrown away.
   ScaleBatteryEstimate e;
-  e.on_reading(100);
+  e.on_reading(95);
   e.arm();
   e.on_session_end(true, kT0);
   e.on_reading(30, kT0 + kHour);
@@ -715,7 +739,7 @@ int test_calibration_too_short_is_asked() {
   CHECK(e.armed() && e.state().cal_running);
   // A clock that went backwards reads the same way.
   ScaleBatteryEstimate f;
-  f.on_reading(100);
+  f.on_reading(95);
   f.arm();
   f.on_session_end(true, kT0 + kDay);
   ScaleBatteryState s = f.state();
@@ -755,18 +779,19 @@ int test_calibration_armed_while_stale_starts_at_once() {
   // Armed while live still waits for the sleep.
   e.arm();
   CHECK(e.armed() && !e.state().cal_running);
+  e.on_reading(95);  // used down from full: 100 % would be too full to start from
   e.on_session_end(true, kT0 + 11 * kDay);
-  CHECK(e.state().cal_running && e.state().cal_start_pct == 100);
+  CHECK(e.state().cal_running && e.state().cal_start_pct == 95);
   return 0;
 }
 
 int test_calibration_clamped_and_disarm() {
   // A run that would compute above the range is clamped.
   ScaleBatteryEstimate e;
-  e.on_reading(100);
+  e.on_reading(95);
   e.arm();
   e.on_session_end(true, kT0);
-  e.on_reading(2, kT0 + 2 * kDay);  // 98 % in two days
+  e.on_reading(2, kT0 + 2 * kDay);  // 93 % in two days
   CHECK(e.take_calibration_result() == kScaleDrainMaxPctPerDay);
   e.on_reading(49);
   e.arm();

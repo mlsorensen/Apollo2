@@ -82,6 +82,7 @@ struct ScaleBatteryInfo {
   bool sleep_off = false;   // the scale reports its sleep Off: no calibration
   int cal_drop_pct = 0;     // the last finished calibration's measured drop...
   int cal_hours = 0;        // ...over this many hours (0 = none / unknown)
+  int level_pct = -1;       // the level a calibration started now would begin at (-1 = unknown)
 };
 
 // The port the UI depends on for scale data + commands. The BLE ScaleLink and

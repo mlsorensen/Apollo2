@@ -106,6 +106,13 @@ int calibration_rate_from(int drop_pct, int hours);
 constexpr uint16_t kCalibrationClockGraceTicks = 18000;
 // Guard rails for a scored run. A reading under either leaves the run on and
 // asks the user (kCalibrationShortAsk); it does not end it.
+// A run may not START above this level. A pack that runs flat and is
+// recharged is recognised by reading two or more above the run's start; a
+// run started near full would come back reading the same as it started,
+// which is also what a stuck gauge reads, and the full-drain run would be
+// lost without a word. The margin below 98 allows for a charge that stops a
+// few points short of 100.
+constexpr int kCalibrationMaxStartPct = 95;
 constexpr long kCalibrationMinSpanS = 48L * 60 * 60;
 constexpr int kCalibrationMinDropPct = 10;
 
@@ -165,6 +172,12 @@ class ScaleBatteryEstimate {
   void arm();
   void disarm();
   bool armed() const { return s_.cal_armed; }
+  // The level a run armed now would start from (the reading in hand, else the
+  // last live one), or -1 before any reading. The UI gates Start on it
+  // (kCalibrationMaxStartPct).
+  int start_level_pct() const {
+    return held_pct_ != kNotHeld ? held_pct_ : s_.have_live ? s_.live_pct : -1;
+  }
   // A run's news, handed out once: kCalibrationNone, kCalibrationTooShort,
   // kCalibrationNoClock, kCalibrationShortAsk (the run is still on), or the
   // measured rate (1..30 %/day, clamped). The measurement behind it stays

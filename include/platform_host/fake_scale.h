@@ -87,7 +87,8 @@ class FakeScale : public core::IScale {
                                   .armed = armed_,
                                   .sleep_off = setting_value_[1] == 0,
                                   .cal_drop_pct = last_cal_ > 0 ? 62 : last_cal_ == -3 ? 4 : 0,
-                                  .cal_hours = last_cal_ > 0 ? 213 : last_cal_ == -3 ? 18 : 0};
+                                  .cal_hours = last_cal_ > 0 ? 213 : last_cal_ == -3 ? 18 : 0,
+                                  .level_pct = cal_level_};
   }
   void set_battery_drain_rate(int pct_per_day) override { drain_ = pct_per_day; }
   void set_battery_calibration(bool armed) override { armed_ = armed; }
@@ -103,6 +104,7 @@ class FakeScale : public core::IScale {
   // finished calibration waiting for its Store / Discard modal.
   void set_battery_estimated(bool e) { battery_estimated_ = e; }
   void set_calibration_result(int pct_per_day) { cal_result_ = pct_per_day; }
+  void set_calibration_level(int pct) { cal_level_ = pct; }  // what a run would start from
   // Bench persona: the counter scale (a Bookoo Ultra with a milk jug on it).
   void set_bench(bool b) { bench_ = b; }
   void set_bench_weight(float g) { bench_weight_ = g; }  // dose poses: a loaded portafilter
@@ -125,6 +127,7 @@ class FakeScale : public core::IScale {
   int drain_ = 15;
   int cal_result_ = -1;
   int last_cal_ = -1;
+  int cal_level_ = 62;
   int setting_value_[4] = {3, 2, 0, 3};  // Beep / Auto-off / Unit g / Mode 4
 };
 

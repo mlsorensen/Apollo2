@@ -192,6 +192,7 @@ ScaleBatteryInfo ScaleLink::battery_info() const {
   info.sleep_off = setting_value_[kPartnerSleepSetting] == 0;
   info.cal_drop_pct = battery_est_.calibration_drop_pct();
   info.cal_hours = battery_est_.calibration_hours();
+  info.level_pct = battery_est_.start_level_pct();
   return info;
 }
 

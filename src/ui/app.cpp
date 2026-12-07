@@ -2368,6 +2368,19 @@ void App::battery_calibration_tapped() {
     modal_button(modal_button_row(card), "OK", ui::theme::rail(), on_token_cancel, this);
     return;
   }
+  // Nor from a nearly full pack: a recharge after running flat would read the
+  // same as the start, like a stuck gauge, and the run would be lost.
+  if (bi.level_pct > core::kCalibrationMaxStartPct) {
+    char body[220];
+    std::snprintf(body, sizeof(body),
+                  "The scale reads %d%%. Started this full, a run could not tell "
+                  "a recharge from a stuck reading. Use the scale until it reads "
+                  "%d%% or lower, then start.",
+                  bi.level_pct, core::kCalibrationMaxStartPct);
+    lv_obj_t* card = open_modal("Too full to calibrate", body);
+    modal_button(modal_button_row(card), "OK", ui::theme::rail(), on_token_cancel, this);
+    return;
+  }
   lv_obj_t* card = open_modal(
       "Calibrate battery drain",
       "Use the scale as usual. Two days or more later, restart it (hold its "
@@ -2483,10 +2496,13 @@ void App::answer_short_calibration(int choice) {
   // result is waiting and nothing here may touch it.
   const core::ScaleBatteryInfo bi = sc != nullptr ? sc->battery_info() : core::ScaleBatteryInfo{};
   if (sc != nullptr && choice == 4) {
-    if (!bi.armed && !bi.sleep_off && ntp_ready())
+    const bool too_full = bi.level_pct > core::kCalibrationMaxStartPct;
+    if (!bi.armed && !bi.sleep_off && ntp_ready() && !too_full)
       sc->set_battery_calibration(true);
     else if (!bi.armed)
-      show_toast("Starting needs the clock set and the scale's sleep on.");
+      show_toast(too_full ? "The scale is too full to start a calibration from. "
+                            "Start once it reads 95% or lower."
+                          : "Starting needs the clock set and the scale's sleep on.");
   } else if (sc != nullptr && bi.armed) {
     // A newer question for the same run is answered by this choice too; the
     // figures are read fresh, not from when the card was drawn.
@@ -2495,10 +2511,11 @@ void App::answer_short_calibration(int choice) {
     if (choice == 1) {
       // A new run needs what Start needs, and the scale in hand for its level
       // (re-armed with the scale away, the old run would simply start again).
-      if (sc->snapshot().connected && !bi.sleep_off && ntp_ready())
+      if (sc->snapshot().connected && !bi.sleep_off && ntp_ready() &&
+          bi.level_pct <= core::kCalibrationMaxStartPct)
         sc->set_battery_calibration(true);
       else
-        show_toast("Start over needs the scale connected and the clock set. "
+        show_toast("Start over needs the scale connected, under 96%, and the clock set. "
                    "The run was kept.");
     } else if (choice == 2) {
       sc->set_battery_calibration(false);
