@@ -303,7 +303,6 @@ with this tray in place.
 | [`micra-tray-grille-acaia-lunar.3mf`](hardware/3d-prints/micra-tray-grille-acaia-lunar.3mf) | **Grille** with a recess sized for the **Acaia Lunar**. |
 
 ![Bookoo Themis Mini grille with stainless rods and the original chrome frame fitted](docs/img/drip-tray/bookoo-grille.jpg)
-![Printed drip tray installed in the Micra frame](docs/img/drip-tray/drip-tray.jpg)
 ![Lunar grille with the original chrome frame fitted](docs/img/drip-tray/lunar-grille.jpg)
 
 **Printing.** These are advanced prints. They're large, they need a
