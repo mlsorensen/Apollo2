@@ -311,13 +311,20 @@ with this tray in place.
 
 **Printing.** These are advanced prints. They're large, they need a
 high-temperature filament, and both parts have overhangs that need reliable
-supports. **ASA is the recommended material.** We printed the tray in ASA and
-in PET‑CF, and the grilles in ASA. The snap features worked well in ASA but
-gave trouble in PET‑CF, which is more brittle. Use extra walls (6 or more) to
-add strength and limit warping, especially around the NPT port. Turn on ironing if your slicer has it, since
-smooth top surfaces are easier to clean. Even in high-temperature plastic,
-don't shock the tray with a lot of boiling water at once. If the layers
-aren't well bonded, it can expand and crack.
+supports.
+
+- **Tray: PET‑CF or ASA.** Both work. PET‑CF has held up best: its matte
+  surface sheds water, which helps drainage. An ASA tray has warped slightly
+  over time under the boiler's steam vent. You only notice it with the grille
+  off.
+- **Grilles: ASA.** The rod notches have to flex as each rod snaps in. In ASA
+  they do. In PET‑CF they're too brittle and shear off instead.
+
+Use extra walls (6 or more) to add strength and limit warping, especially
+around the NPT port. On an ASA tray, turn on ironing if your slicer has it,
+since smooth top surfaces are easier to clean. Even in high-temperature
+plastic, don't shock the tray with a lot of boiling water at once. If the
+layers aren't well bonded, it can expand and crack.
 
 **Grille bars.** Each grille takes 26 stainless rods, 13 on each side of the
 scale. The first and last rods are long. They run the full width of the grille,
