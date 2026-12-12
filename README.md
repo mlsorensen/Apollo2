@@ -302,6 +302,10 @@ with this tray in place.
 | [`micra-tray-grille-bookoo-mini.3mf`](hardware/3d-prints/micra-tray-grille-bookoo-mini.3mf) | **Grille** with a recess sized for the **Bookoo Themis Mini**. |
 | [`micra-tray-grille-acaia-lunar.3mf`](hardware/3d-prints/micra-tray-grille-acaia-lunar.3mf) | **Grille** with a recess sized for the **Acaia Lunar**. |
 
+| Drip tray | Bookoo Themis Mini grille | Acaia Lunar grille |
+|:---:|:---:|:---:|
+| ![Drip tray model](docs/img/drip-tray/drip-tray-preview.png) | ![Bookoo Themis Mini grille model](docs/img/drip-tray/grille-bookoo-preview.png) | ![Acaia Lunar grille model](docs/img/drip-tray/grille-lunar-preview.png) |
+
 ![Bookoo Themis Mini grille with stainless rods and the original chrome frame fitted](docs/img/drip-tray/bookoo-grille.jpg)
 ![Lunar grille with the original chrome frame fitted](docs/img/drip-tray/lunar-grille.jpg)
 

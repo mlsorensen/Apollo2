@@ -39,6 +39,8 @@
 #                           (docs/img/manual/) from the sim renders
 #   make adr-index          regenerate the index in docs/adr/README.md from
 #                           the records' headers (fails on a malformed one)
+#   make print-previews     render the drip-tray 3MFs to docs/img/drip-tray/
+#                           (needs numpy, trimesh, scipy, Pillow)
 #   make webapp             rebuild the embedded web app (needs node; every
 #                           device build/flash target does this for you)
 #   make site-vendor        rebuild the web flasher's esp-web-tools bundle into
@@ -83,7 +85,7 @@ site-vendor:
         build-p4-x-7 build-p4-x-8 build-p4-x-10-1 \
         build-7b build-4-3b build-4-3c build-p4 \
         build-release build-all \
-        webapp site-vendor monitor padsense paddrive sim test-schedule test-battery test-dose test-chime test-csv test-felicita docs-img adr-index lmtoken lmtoken-release lmtoken-publish clean
+        webapp site-vendor monitor padsense paddrive sim test-schedule test-battery test-dose test-chime test-csv test-felicita docs-img adr-index print-previews lmtoken lmtoken-release lmtoken-publish clean
 
 flash: $(WEBAPP_HDR)
 	@tools/flash.sh $(BOARD)
@@ -265,6 +267,16 @@ docs-img: sim
 
 adr-index:
 	python3 tools/adr_index.py
+
+# Shaded previews of the drip-tray prints for the README (GitHub can't show a
+# .3mf). Needs numpy, trimesh, scipy and Pillow.
+PREVIEW := python3 tools/render_3mf_preview.py
+print-previews:
+	$(PREVIEW) hardware/3d-prints/micra-drip-tray.3mf docs/img/drip-tray/drip-tray-preview.png
+	$(PREVIEW) hardware/3d-prints/micra-tray-grille-bookoo-mini.3mf \
+	  docs/img/drip-tray/grille-bookoo-preview.png --largest
+	$(PREVIEW) hardware/3d-prints/micra-tray-grille-acaia-lunar.3mf \
+	  docs/img/drip-tray/grille-lunar-preview.png --largest
 
 lmtoken:
 	$(MAKE) -C tools/lmtoken build
