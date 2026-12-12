@@ -2428,7 +2428,7 @@ void App::poll_battery_calibration() {
       char body[300];
       std::snprintf(body, sizeof(body),
                     "The scale has used %d%% in %s%s. A longer run is more "
-                    "accurate: kept going, it finishes by itself at %d%% over %d "
+                    "accurate: if you keep going, it finishes by itself at %d%% over %d "
                     "days. Start over begins a new run at the scale's next sleep.",
                     bi.cal_drop_pct, span, so_far, core::kCalibrationMinDropPct,
                     static_cast<int>(core::kCalibrationMinSpanS / 86400));
