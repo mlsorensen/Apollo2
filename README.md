@@ -30,7 +30,7 @@ to the machine instead of a phone app.
 [Getting started](#getting-started) ·
 [Screenshots](#screenshots) ·
 [Supported hardware](#supported-hardware) ·
-[3D prints](#3d-prints) ·
+[3D prints](#3d-prints) · [Drip tray](#drip-tray) ·
 [Developer documentation](#developer-documentation) ·
 [Credits](#credits) ·
 [License](#license)
@@ -283,6 +283,72 @@ Fasteners:
   mounting the S3‑4.3C‑BOX or any of the printed shells.
 - **Magnet mount**: 8 × **10 mm × 3 mm** neodymium disc magnets.
 
+<a id="drip-tray"></a>
+
+### Drip tray and scale grilles (optional)
+
+Not part of Apollo itself, but the most-asked question when Apollo shows up
+in a video. This is a replacement Micra drip tray with a scale recessed into
+the grille, so the cup sits at normal height on the scale. It also has a
+½" NPT drain.
+
+**Your Micra must be plumbed in to use it.** The tray takes up the space the
+Micra's water reservoir normally uses, so the reservoir can't be installed
+with this tray in place.
+
+| File | What it is |
+|------|------------|
+| [`micra-drip-tray.3mf`](hardware/3d-prints/micra-drip-tray.3mf) | The **drip tray** (the tub), plated at an angle for printing. Has a ½" NPT drain port: run it to a drain, or close it with a standard ½" NPT plug and empty the tray by hand. Both grilles below drop into it. |
+| [`micra-tray-grille-bookoo-mini.3mf`](hardware/3d-prints/micra-tray-grille-bookoo-mini.3mf) | **Grille** with a recess sized for the **Bookoo Themis Mini**. |
+| [`micra-tray-grille-acaia-lunar.3mf`](hardware/3d-prints/micra-tray-grille-acaia-lunar.3mf) | **Grille** with a recess sized for the **Acaia Lunar**. |
+
+![Printed drip tray installed in the Micra frame](docs/img/drip-tray/drip-tray.jpg)
+![Lunar grille with the original chrome frame fitted](docs/img/drip-tray/lunar-grille.jpg)
+
+**Printing.** These are advanced prints. They're large, they need a
+high-temperature filament, and both parts have overhangs that need reliable
+supports. **ASA is the recommended material.** We printed the tray in ASA and
+in PET‑CF, and the grilles in ASA. The snap features worked well in ASA but
+gave trouble in PET‑CF, which is more brittle. Use extra walls (6 or more) to
+add strength and limit warping, especially around the NPT port. Turn on ironing if your slicer has it, since
+smooth top surfaces are easier to clean. Even in high-temperature plastic,
+don't shock the tray with a lot of boiling water at once. If the layers
+aren't well bonded, it can expand and crack.
+
+**Grille bars.** Each grille takes 26 stainless rods, 13 on each side of the
+scale. The first and last rods are long. They run the full width of the grille,
+over the scale recess. The other 22 are short, and each one runs from the
+outer edge of the grille to the wall beside the scale. Push one end of a rod
+into the pocket in that wall, then snap the rod down into its notch at the
+outer edge. Cut each rod about 2 mm shorter than its seat, leaving roughly
+1 mm of play at each end:
+
+| Grille | Rod Ø | Long rods (×2) | Short rods (×22) |
+|--------|-------|----------------|------------------|
+| Bookoo Themis Mini | 3 mm | 234 mm (seat 236 mm) | 73.5 mm (seat 75.5 mm) |
+| Acaia Lunar | 2.5 mm | 234 mm (seat 236 mm) | 60.5 mm (seat 62.5 mm); 60 mm also works |
+
+The notches are a snap fit: the throat is narrower than the rod. On the
+Lunar grille the throat is 2.2 mm and the seat 2.8 mm. On the Bookoo grille
+the throat is 2.5 mm and the seat 3.0 mm. A rod thinner than the throat won't
+snap in and will rattle.
+
+**The chrome trim (read before you cut anything).** For the finished look in
+the photos, take the Micra's original chrome grille and cut the inner grate
+out with a Dremel at its six weld points. What's left is the chrome frame,
+which friction-fits onto the printed grille. It holds well and still comes
+off easily. **This permanently destroys the original grille.** A new one
+(La Marzocco part `C.1.654`) costs about $100, so buy a spare first if you
+might want to go back. The printed grille works without the chrome frame.
+
+**Installing.** Lift the stock plastic tray out of the metal frame. It's held
+by two snap-ins at the rear, which pry out of their detents, and by
+double-sided tape at the front. Warm the front of the frame, then work the
+tape free slowly with a guitar pick or similar. The printed tray drops in and
+snaps in at the rear. Re-taping the front is optional.
+
+![Lunar grille, second view](docs/img/drip-tray/lunar-grille-2.jpg)
+
 ---
 
 ## Developer documentation
@@ -418,7 +484,7 @@ include/platform_host/  Host fakes
 include/ui/             UI headers (widgets, screen profiles, timezones)
 include/vendor/         Vendored third-party headers (stb_image_write)
 src/                    Implementations (see Architecture above)
-hardware/3d-prints/     Printable stand, board shells + mounts (3MF)
+hardware/3d-prints/     Printable stand, board shells, mounts, drip tray + grilles (3MF)
 docs/adr/               Decision and engineering log: why things are built
                         the way they are, with the bench evidence
 tools/                  sim.sh, flash.sh, lmtoken (Go), PlatformIO helper scripts
