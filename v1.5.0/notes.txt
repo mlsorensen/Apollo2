@@ -1,0 +1,10 @@
+
+### Features
+- **Tap the graph to pause it.** Tap the live flow graph to freeze it (an amber PAUSED tag shows). Tap again, start a shot, or wait out the Review hold to resume.
+- **Average flow in shot review.** A finished shot's legend shows its average g/s (yield over shot time) instead of the last ramp-down reading.
+
+### Fixes
+- **Felicita Arc in ounces works.** Apollo converts the Arc's ounce readings to grams, so the scale's unit setting no longer matters.
+- **Umbra drain calibration is more reliable.** It starts even if the scale is already asleep, waits for a synced clock instead of guessing, offers the figure so far when a run is short, and won't start above 95%.
+- **The update notice leads with the new version.** "v1.5.0 is available" is the headline; the version you have sits on a smaller line beneath.
+
