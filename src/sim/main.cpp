@@ -8,6 +8,7 @@
 #include "lvgl.h"
 #include "src/core/lv_obj_draw_private.h"  // lv_obj_get_ext_draw_size (saver check)
 #include <filesystem>
+#include <tuple>
 
 #include "core/log_ring.h"
 #include "core/shot_csv.h"
@@ -256,6 +257,14 @@ int main() {
   ok &= r({800, 480}, "renders/scale_battery_cal_800x480.png", 1, ui::kSectionScaleDevice);
   scale.set_calibration_result(-3);  // kCalibrationShortAsk: too little yet, keep going?
   ok &= r({800, 480}, "renders/scale_battery_cal_ask_800x480.png", 1, ui::kSectionScaleDevice);
+  // The four-button card on every released layout (P4-5, X-8) and the 2-inch.
+  for (const auto& [w, h, s, path] :
+       {std::tuple{1280, 720, 1.5f, "renders/scale_battery_cal_ask_1280x720.png"},
+        std::tuple{1280, 800, 1.6f, "renders/scale_battery_cal_ask_1280x800.png"},
+        std::tuple{320, 240, 1.0f, "renders/scale_battery_cal_ask_320x240.png"}}) {
+    scale.set_calibration_result(-3);  // re-pose: each result is shown once
+    ok &= r({w, h, s}, path, 1, ui::kSectionScaleDevice);
+  }
   scale.set_calibration_result(0);  // charged before a full period: "incomplete"
   ok &= r({800, 480}, "renders/scale_battery_cal_short_800x480.png", 1, ui::kSectionScaleDevice);
   scale.set_battery_estimated(false);
