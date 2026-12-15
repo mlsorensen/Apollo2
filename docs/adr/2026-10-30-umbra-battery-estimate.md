@@ -2,7 +2,7 @@
 
 - **Status:** Open (built and shipping in the 1.3.0 betas; blob format frozen; the frozen-vs-last-live check at a sleep below 100 % and the first full calibration run are still outstanding)
 - **Area:** radio
-- **First decided:** 2026-10-30 · **Last changed:** 2026-12-07
+- **First decided:** 2026-10-30 · **Last changed:** 2026-12-15
 - **Boards:** all (Umbra in partner mode only)
 
 ## Context
@@ -186,10 +186,12 @@ restart two days later logged `live again (35% -> 22%)` with no calibration
 line, and the arm was left waiting for another cycle. A woken Umbra reports
 its frozen value and looks healthy, so nothing told the user. The stamp and
 frozen value are already in the blob, so the measurement is as good as one
-started at the sleep. Still unproven and not built: whether a PAIRED Umbra
-sleeps on its own while Apollo is away, which would freeze the gauge without
-the engine noticing (the second half of issue #18; it needs Apollo powered
-off for over an hour with the Umbra connected).
+started at the sleep. Not built, and not planned: catching a PAIRED Umbra
+that sleeps on its own while Apollo is away, which would freeze the gauge
+without the engine noticing (the second half of issue #18, closed as won't
+fix on 2026-12-15). Whether a paired Umbra does that at all was never
+checked on the bench (it needs Apollo powered off for over an hour with the
+Umbra connected).
 
 <a id="ev-short-not-ended"></a>**A changed reading is not a restart.** On
 the bench X 8" (2026-12-07) a run started when the Umbra was put to sleep at
@@ -243,6 +245,7 @@ on the bench.
 - 2026-12-02: a run armed while the gauge is already stale starts at once from that stale period (issue #18, first half); before, it waited for a restart and another sleep. An ending reading with no clock is held for a grace of about 30 minutes of connected time and fails the run, saying why, if no clock arrives; before, it was scored as a full drain. Start is refused, with a modal saying why, unless the clock has synced this boot (the schedule's `ntp_ready()` test): armed without one, a run waited in silence, because a clockless sleep is never stamped stale. Cancel is never gated. The same day the calibration half of the engine was rewritten around one explicit phase and a single finish path, after three rounds of review each found a bug in the previous fix: the phase had been spread over two flags, a counter and a zero test, and a held reading could cross sessions or outlive a doze.
 - 2026-12-07: a run may not start above 95 %, so a full-drain run can always see its recharge.
 - 2026-12-07: a short reading no longer ends a run: one point off the start is ignored, anything else under the guard rails leaves the run on and asks the user, once per session, with the figure so far theirs to take; a charged scale ends the run with its figure offered whatever the span. With that, the guard rails went to 48 h / 10 % (from 12 h / 3 %); the 9 % / 48 h bench run that the old 10 % floor rejected is now asked about, and completes if kept going.
+- 2026-12-15: the second half of issue #18 (a paired Umbra sleeping on its own while Apollo is away) is closed as won't fix: the calibration works well enough without it, and the bench check it waited on was never run. After such a sleep the frozen value can still read as live until the next sleep Apollo sends.
 
 ### Sources
 
