@@ -127,6 +127,12 @@ class IDisplaySettings {
   // Separate from the volume so switching tunes keeps the level.
   virtual int ready_chime_melody() const = 0;
   virtual void set_ready_chime_melody(int melody) = 0;
+
+  // Paddle reminder (core::PaddleReminderMode as an int: bit 0 banner, bit 1
+  // chime). Default 3, banner + chime. Boards without a speaker only ever
+  // store 0 or 1.
+  virtual int paddle_reminder() const = 0;
+  virtual void set_paddle_reminder(int mode) = 0;
 };
 
 }  // namespace core

@@ -44,6 +44,8 @@ class FakeDisplaySettings : public core::IDisplaySettings {
   void set_ready_chime_volume(int percent) override { ready_chime_volume_ = percent; }
   int ready_chime_melody() const override { return ready_chime_melody_; }
   void set_ready_chime_melody(int melody) override { ready_chime_melody_ = melody; }
+  int paddle_reminder() const override { return paddle_reminder_; }
+  void set_paddle_reminder(int mode) override { paddle_reminder_ = mode; }
 
  private:
   int brightness_ = 80;
@@ -63,6 +65,7 @@ class FakeDisplaySettings : public core::IDisplaySettings {
   bool click_sound_ = true;
   int ready_chime_volume_ = 50;  // matches the device default
   int ready_chime_melody_ = 1;   // 1 = Blue (device default)
+  int paddle_reminder_ = 3;      // banner + chime (device default)
 };
 
 }  // namespace host

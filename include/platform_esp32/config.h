@@ -170,6 +170,8 @@ class Config {
   void set_ready_chime_volume(int percent);  // (default 80; audio boards)
   int ready_chime_melody() const;  // warm-up tune: 0 = off, 1.. = melody
   void set_ready_chime_melody(int melody);  // (default 1 = Blue)
+  int paddle_reminder() const;  // core::PaddleReminderMode: bit 0 banner,
+  void set_paddle_reminder(int mode);  // bit 1 chime (default 3 = both)
 
   // WiFi station (home network join + NTP time sync). Credentials are entered via
   // the setup portal; timezone/NTP server via Settings.

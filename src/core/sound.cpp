@@ -32,6 +32,13 @@ constexpr float kGb6 = 1479.98f;
 // — at 14 ms it reads as a mechanical click, which is the point.
 constexpr Tone kButtonPress[] = {{1900.0f, 14}};
 
+// Paddle reminder: a falling fourth, E6 to B5, the second note left to ring.
+// Two notes and about a second on purpose — it repeats every minute until
+// silenced or the paddle is flipped back, so it must stay tolerable the tenth
+// time, and it must not be mistaken for a warm-up melody (all nine notes or
+// more).
+constexpr Tone kPaddleReminder[] = {{kE6, 300}, {kB5, 700}};
+
 // "Blue": the "Buddy Holly" (Weezer) intro riff, as played at the 17th-19th
 // fret on the high E and B strings. The guitar's whole-step bend-and-release
 // on the second B is rendered as discrete even eighths — C#6 then B5 —
@@ -145,6 +152,9 @@ const Tone* cue_notes(Cue cue, int& count) {
     case Cue::Ready:
       count = kReadyMelodies[0].count;
       return kReadyMelodies[0].notes;
+    case Cue::PaddleReminder:
+      count = static_cast<int>(sizeof(kPaddleReminder) / sizeof(kPaddleReminder[0]));
+      return kPaddleReminder;
     case Cue::ButtonPress:
     default:
       count = static_cast<int>(sizeof(kButtonPress) / sizeof(kButtonPress[0]));
@@ -173,6 +183,7 @@ Playback cue_sample(Cue cue, int volume) {
 Timbre cue_timbre(Cue cue) {
   switch (cue) {
     case Cue::Ready:        return Timbre::Bell;
+    case Cue::PaddleReminder: return Timbre::Bell;
     case Cue::ButtonPress:
     default:                return Timbre::Click;
   }
@@ -184,6 +195,9 @@ int cue_priority(Cue cue) {
     // must not cut it short. It, in turn, may interrupt a tick (inaudible —
     // the tick is over in 14 ms).
     case Cue::Ready:        return 10;
+    // Never cuts a warm-up melody short (equal priority is dropped); the
+    // reminder comes round again in a minute anyway.
+    case Cue::PaddleReminder: return 10;
     case Cue::ButtonPress:  return 0;
     default:                return 0;
   }

@@ -43,6 +43,7 @@ constexpr char kReadyChimeKey[] = "rdychime";    // legacy on/off, migrated belo
 constexpr char kReadyChimeVolKey[] = "rdychimev";  // legacy LINEAR-AMPLITUDE %
 constexpr char kReadyChimeUiKey[] = "rdychimeu";   // current: perceptual 0-100
 constexpr char kReadyMelodyKey[] = "rdymel";     // warm-up tune: 0 off, 1.. melody
+constexpr char kPaddleReminderKey[] = "padrem";  // bit 0 banner, bit 1 chime (absent = 3)
 // Out of the box: loud enough to carry, quiet enough that the first warm-up
 // after a flash doesn't startle anyone. 80 on the perceptual scale is the same
 // loudness the old linear 50 % produced (see migrate_chime_volume).
@@ -1045,6 +1046,21 @@ void Config::set_ready_chime_melody(int melody) {
   Preferences p;
   p.begin(kNamespace, /*readOnly=*/false);
   p.putInt(kReadyMelodyKey, melody < 0 ? 0 : melody);
+  p.end();
+}
+
+int Config::paddle_reminder() const {
+  Preferences p;
+  if (!p.begin(kNamespace, /*readOnly=*/true)) return 3;
+  const int v = p.isKey(kPaddleReminderKey) ? p.getInt(kPaddleReminderKey, 3) : 3;
+  p.end();
+  return (v < 0 || v > 3) ? 3 : v;  // core::sanitize_paddle_reminder's rule
+}
+
+void Config::set_paddle_reminder(int mode) {
+  Preferences p;
+  p.begin(kNamespace, /*readOnly=*/false);
+  p.putInt(kPaddleReminderKey, (mode < 0 || mode > 3) ? 3 : mode);
   p.end();
 }
 

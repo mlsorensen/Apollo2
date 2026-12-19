@@ -50,6 +50,8 @@ class DisplaySettings : public core::IDisplaySettings {
   void set_ready_chime_volume(int percent) override;
   int ready_chime_melody() const override;
   void set_ready_chime_melody(int melody) override;
+  int paddle_reminder() const override;
+  void set_paddle_reminder(int mode) override;
 
  private:
   Display& display_;

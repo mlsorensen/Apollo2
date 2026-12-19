@@ -1120,6 +1120,22 @@ void build_settings_tab(lv_obj_t* parent, const ScreenProfile& screen,
       out.chime_vol_value = out.chime_vol_plus = nullptr;
       out.chime_mel_btn = out.chime_mel_value = nullptr;
     }
+    // Paddle reminder (issue #19): what happens when the paddle has been left
+    // flipped for five minutes. Under the chime rows because it shares their
+    // volume; paddle boards only, since it needs the sense line. Tap cycles.
+    if (with_wired_paddle) {
+      lv_obj_t* rr = make_setting_row(out.micra_controls_page, "Paddle reminder", font, row_h);
+      out.paddle_reminder_btn = ui::make_button(rr);
+      lv_obj_set_height(out.paddle_reminder_btn, btn_size);
+      lv_obj_set_style_pad_hor(out.paddle_reminder_btn, ui::dp(14), 0);
+      lv_obj_set_style_bg_color(out.paddle_reminder_btn, lv_color_hex(ui::theme::card()), 0);
+      out.paddle_reminder_value = lv_label_create(out.paddle_reminder_btn);
+      lv_obj_set_style_text_color(out.paddle_reminder_value, lv_color_hex(ui::theme::text()), 0);
+      lv_obj_set_style_text_font(out.paddle_reminder_value, font, 0);
+      lv_obj_center(out.paddle_reminder_value);
+    } else {
+      out.paddle_reminder_btn = out.paddle_reminder_value = nullptr;
+    }
   }
   // Micra > Cleaning: everything that runs water through the group on purpose —
   // the post-shot auto-flush, its delay, and the backflush sequence. All of it

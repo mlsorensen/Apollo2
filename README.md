@@ -54,6 +54,9 @@ to the machine instead of a phone app.
   backflush cleaning cycle, on wired boards.
 - **Warm‑up chime** — boards with a speaker play a tune when the machine is
   ready, so you can start it and walk away.
+- **Paddle reminder** — on wired boards, a banner and a chime if the paddle
+  is left flipped for five minutes, repeating every minute until it is
+  flipped back or silenced.
 - **Schedule** — switch the machine on (with a warm‑up lead) and back to
   standby at set times, the same every day or per weekday, from the device's
   own NTP clock. **Auto‑standby** sends it to standby a set time after the
@@ -380,7 +383,8 @@ src/core/            Portable protocol logic: the La Marzocco Micra link and
                      Bluetooth protocol code unchanged and implements only the
                      transport. Also the device-independent decisions: which
                      event makes which sound (sound.cpp), when a warm-up counts
-                     as finished (ready_chime.h).
+                     as finished (ready_chime.h), when a paddle has been
+                     left on too long (paddle_reminder.h).
 
 src/ui/              The LVGL user interface. Depends ONLY on core/ interfaces,
                      never on a concrete platform. Portable.

@@ -301,6 +301,12 @@ void on_toast_clicked(lv_event_t* e) {
 void on_toast_timeout(lv_timer_t* t) {
   static_cast<ui::App*>(lv_timer_get_user_data(t))->dismiss_toast();
 }
+void on_reminder_silence(lv_event_t* e) {
+  static_cast<ui::App*>(lv_event_get_user_data(e))->silence_paddle_reminder();
+}
+void on_paddle_reminder_clicked(lv_event_t* e) {
+  static_cast<ui::App*>(lv_event_get_user_data(e))->cycle_paddle_reminder();
+}
 void on_target_plus(lv_event_t* e) {
   static_cast<ui::App*>(lv_event_get_user_data(e))->target_adjust(+1);
 }
@@ -817,6 +823,18 @@ void set_chime_vol_label(ui::SettingsWidgets& s, int percent) {
   }
 }
 
+// A board without a speaker shows only the banner half of the setting.
+void set_paddle_reminder_label(ui::SettingsWidgets& s, core::PaddleReminderMode m,
+                               bool with_sound) {
+  if (s.paddle_reminder_value == nullptr) return;
+  const bool banner = core::paddle_reminder_banner(m);
+  const bool chime = with_sound && core::paddle_reminder_chime(m);
+  lv_label_set_text(s.paddle_reminder_value, banner && chime ? "Banner + chime"
+                                             : banner        ? "Banner"
+                                             : chime         ? "Chime"
+                                                             : "Off");
+}
+
 void set_chime_mel_label(ui::SettingsWidgets& s, int melody) {
   if (s.chime_mel_value == nullptr) return;
   lv_label_set_text(s.chime_mel_value,
@@ -1203,6 +1221,7 @@ void App::build(core::IMachine& machine, core::IProvisioner& provisioner,
   click_sound_on_ = display_->click_sound();
   ready_chime_vol_ = display_->ready_chime_volume();
   ready_chime_mel_ = display_->ready_chime_melody();
+  paddle_reminder_mode_ = core::sanitize_paddle_reminder(display_->paddle_reminder());
   if (sound_->available()) {
     ui::set_button_press_hook([this] {
       if (click_sound_on_ && sound_ != nullptr) sound_->play(core::Cue::ButtonPress);
@@ -1217,6 +1236,7 @@ void App::build(core::IMachine& machine, core::IProvisioner& provisioner,
   // The toast lives on lv_layer_top (never cleaned by build) and captured the
   // old theme's colors — kill it rather than carry it across.
   dismiss_toast();
+  dismiss_reminder_banner();  // same layer; the next refresh puts it back
   if (home_.shot_flash_timer != nullptr) {
     lv_timer_delete(home_.shot_flash_timer);
     home_.shot_flash_timer = nullptr;
@@ -1565,6 +1585,11 @@ void App::build(core::IMachine& machine, core::IProvisioner& provisioner,
     lv_obj_add_event_cb(settings_.chime_mel_btn, on_chime_mel_clicked,
                         LV_EVENT_CLICKED, this);
   }
+  if (settings_.paddle_reminder_btn != nullptr) {  // paddle boards only
+    set_paddle_reminder_label(settings_, paddle_reminder_mode_, sound_->available());
+    lv_obj_add_event_cb(settings_.paddle_reminder_btn, on_paddle_reminder_clicked,
+                        LV_EVENT_CLICKED, this);
+  }
   if (settings_.chime_vol_slider != nullptr) {  // audio boards only
     lv_slider_set_value(settings_.chime_vol_slider, ready_chime_vol_, LV_ANIM_OFF);
     set_chime_vol_label(settings_, ready_chime_vol_);
@@ -1788,6 +1813,7 @@ void App::refresh() {
     }
     update_temp_panels(snap);
     schedule_tick(snap);
+    paddle_reminder_tick();
     // The MICRA card's countdown: only while auto-standby is really counting
     // (armed, connected, on, nothing in flight — a shot, review or cleaning
     // restarts the count when it ends, so the number would run to "<1 min"
@@ -3229,6 +3255,107 @@ void App::show_toast(const char* msg) {
   // Long enough to READ, not just notice — the refusal message is two
   // sentences and the reader just looked up from the paddle.
   toast_timer_ = lv_timer_create(on_toast_timeout, 7000, this);
+}
+
+// Paddle reminder (issue #19). The latch is fed on every refresh whatever the
+// setting says, so turning the setting on mid-hold picks the state up as it is.
+void App::paddle_reminder_tick() {
+  if (brew_ == nullptr) return;
+  const bool fire =
+      paddle_reminder_.update(brew_->snapshot().paddle_pressed, lv_tick_get());
+  const bool banner = core::paddle_reminder_banner(paddle_reminder_mode_);
+  if (fire) {
+    if (core::paddle_reminder_chime(paddle_reminder_mode_) && sound_ != nullptr &&
+        ready_chime_vol_ > 0)
+      sound_->play(core::Cue::PaddleReminder, ready_chime_vol_);
+    // Wake the screen so whoever hears the chime can see what it is about.
+    // Only at a fire — but fires repeat every minute until Silence or the
+    // paddle goes off, so an unanswered alarm keeps the screen up with it.
+    if (banner) lv_display_trigger_activity(nullptr);
+  }
+  // Not over the screensaver: the artworks are their own screen and the top
+  // layer would float the card over them. It comes back when the screen does.
+  const bool want = banner && paddle_reminder_.showing() && !screensaver_on_;
+  if (want && reminder_banner_ == nullptr) show_reminder_banner();
+  if (!want && reminder_banner_ != nullptr) dismiss_reminder_banner();
+}
+
+void App::show_reminder_banner() {
+  dismiss_reminder_banner();
+  const bool compact = is_compact(screen_);
+  lv_obj_t* card = lv_obj_create(lv_layer_top());
+  lv_obj_remove_style_all(card);
+  lv_obj_set_width(card, lv_pct(88));
+  lv_obj_set_height(card, LV_SIZE_CONTENT);
+  // Where the toast goes: above the compact tab bar, over the graph's dead
+  // space elsewhere. Never inside a Home card (the row alignment rule).
+  lv_obj_align(card, LV_ALIGN_BOTTOM_MID, 0, -ui::dp(compact ? 50 : 16));
+  lv_obj_set_style_bg_color(card, lv_color_hex(ui::theme::card()), 0);
+  lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(card, ui::dp(10), 0);
+  lv_obj_set_style_border_width(card, ui::dp(2), 0);
+  lv_obj_set_style_border_color(card, lv_color_hex(ui::theme::warn()), 0);
+  lv_obj_set_style_pad_all(card, ui::dp(compact ? 8 : 12), 0);
+  lv_obj_set_style_pad_column(card, ui::dp(12), 0);
+  lv_obj_set_flex_flow(card, LV_FLEX_FLOW_ROW);
+  lv_obj_set_flex_align(card, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
+                        LV_FLEX_ALIGN_CENTER);
+  lv_obj_add_flag(card, LV_OBJ_FLAG_CLICKABLE);  // a tap beside the button stays here
+  lv_obj_t* l = lv_label_create(card);
+  lv_label_set_text(l, "The paddle is still on. Flip it back.");
+  lv_obj_set_flex_grow(l, 1);
+  lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+  lv_obj_set_style_text_color(l, lv_color_hex(ui::theme::text()), 0);
+  lv_obj_set_style_text_font(l, ui::font_dp(compact ? 14 : 16), 0);
+  modal_button(card, "Silence", ui::theme::rail(), on_reminder_silence, this);
+  reminder_banner_ = card;
+}
+
+void App::dismiss_reminder_banner() {
+  if (reminder_banner_ == nullptr) return;
+  lv_obj_delete(reminder_banner_);
+  reminder_banner_ = nullptr;
+}
+
+// The banner's button: quiet until the paddle goes off; the next flip re-arms.
+void App::silence_paddle_reminder() {
+  paddle_reminder_.silence();
+  // Deleted from its own button's click event, so not synchronously.
+  if (reminder_banner_ != nullptr) {
+    lv_obj_delete_async(reminder_banner_);
+    reminder_banner_ = nullptr;
+  }
+}
+
+void App::pose_paddle_reminder() { show_reminder_banner(); }
+
+// Banner + chime -> Banner -> Chime -> Off; without a speaker, Banner <-> Off.
+void App::cycle_paddle_reminder() {
+  using M = core::PaddleReminderMode;
+  const bool with_sound = sound_ != nullptr && sound_->available();
+  M next;
+  if (!with_sound) {
+    next = core::paddle_reminder_banner(paddle_reminder_mode_) ? M::kOff : M::kBanner;
+  } else {
+    switch (paddle_reminder_mode_) {
+      case M::kBannerChime: next = M::kBanner; break;
+      case M::kBanner:      next = M::kChime; break;
+      case M::kChime:       next = M::kOff; break;
+      default:              next = M::kBannerChime; break;
+    }
+  }
+  paddle_reminder_mode_ = next;
+  if (display_ != nullptr) display_->set_paddle_reminder(static_cast<int>(next));  // persist
+  set_paddle_reminder_label(settings_, next, with_sound);
+  // Audition the chime on the options that sound it, one above its own
+  // priority so each tap interrupts the last (as the melody row does); a
+  // muted Chime volume still auditions at 50% so the choice is audible.
+  if (core::paddle_reminder_chime(next) && with_sound) {
+    core::Playback p = core::cue_playback(core::Cue::PaddleReminder,
+                                          ready_chime_vol_ > 0 ? ready_chime_vol_ : 50);
+    ++p.priority;
+    sound_->play(p);
+  }
 }
 
 void App::dismiss_toast() {

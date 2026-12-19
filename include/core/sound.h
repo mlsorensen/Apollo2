@@ -43,6 +43,7 @@ enum class Timbre {
 enum class Cue {
   ButtonPress,  // tick under every button, the one sound that must feel instant
   Ready,        // the machine has finished warming up (see core::ReadyChime)
+  PaddleReminder,  // the paddle is still flipped (see core::PaddleReminder)
 };
 
 // One request to the speaker: what to sound, how, and how loudly.

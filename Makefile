@@ -33,6 +33,7 @@
 #   make test-battery       host check of the scale battery estimate (plain g++, <1 s)
 #   make test-dose          host check of the dose tracker (plain g++, <1 s)
 #   make test-chime         host check of the ready-chime latch (plain g++, <1 s)
+#   make test-reminder      host check of the paddle-reminder latch (plain g++, <1 s)
 #   make test-csv           host check of the shot index row format (plain g++, <1 s)
 #   make test-felicita      host check of the Felicita frame decode (plain g++, <1 s)
 #   make docs-img           regenerate the manual's annotated screenshots
@@ -85,7 +86,7 @@ site-vendor:
         build-p4-x-7 build-p4-x-8 build-p4-x-10-1 \
         build-7b build-4-3b build-4-3c build-p4 \
         build-release build-all \
-        webapp site-vendor monitor padsense paddrive sim test-schedule test-battery test-dose test-chime test-csv test-felicita docs-img adr-index print-previews lmtoken lmtoken-release lmtoken-publish clean
+        webapp site-vendor monitor padsense paddrive sim test-schedule test-battery test-dose test-chime test-reminder test-csv test-felicita docs-img adr-index print-previews lmtoken lmtoken-release lmtoken-publish clean
 
 flash: $(WEBAPP_HDR)
 	@tools/flash.sh $(BOARD)
@@ -232,6 +233,11 @@ test-chime:
 	@mkdir -p .pio/build
 	g++ -std=c++20 -Wall -Wextra -Iinclude tools/ready_chime_test.cpp \
 	    -o .pio/build/ready_chime_test && ./.pio/build/ready_chime_test
+
+test-reminder:
+	@mkdir -p .pio/build
+	g++ -std=c++20 -Wall -Wextra -Iinclude tools/paddle_reminder_test.cpp \
+	    -o .pio/build/paddle_reminder_test && ./.pio/build/paddle_reminder_test
 
 test-dose:
 	@mkdir -p .pio/build

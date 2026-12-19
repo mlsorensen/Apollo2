@@ -90,7 +90,7 @@ bool render(core::IMachine& machine, core::IProvisioner& provisioner,
             bool welcome_modal = false, int standby_timer_s = -1,
             core::IScale* bench = nullptr, int bench_pose = 0, int dose_pose = 0,
             int settings_scroll_y = 0, bool graph_paused = false,
-            bool cal_tap = false) {
+            bool cal_tap = false, bool paddle_reminder = false) {
   std::filesystem::path p(out_path);
   if (p.has_parent_path()) std::filesystem::create_directories(p.parent_path());
 
@@ -128,6 +128,7 @@ bool render(core::IMachine& machine, core::IProvisioner& provisioner,
   if (toast)
     app.show_toast("Shot not started: Auto shot is enabled. "
                    "Connect the scale or switch to Manual mode.");
+  if (paddle_reminder) app.pose_paddle_reminder();  // the paddle-left-on banner
   if (screensaver) app.pose_screensaver();  // bouncing-art saver, start pose
   if (update_modal) app.open_update_modal();
   if (cal_tap) app.battery_calibration_tapped();  // Start on Calibrate drain
@@ -300,6 +301,18 @@ int main() {
           false, -1, 0, false, false, false, true);
   ok &= r({320, 240}, "renders/toast_refuse_320x240.png", 0, -1, false, 0, -1,
           false, -1, 0, false, false, false, true);
+  // Paddle reminder (issue #19): the banner that goes up once the paddle has
+  // been left on for five minutes, with its Silence button, over the live Home.
+  for (const auto& [prof, path] :
+       {std::pair<ui::ScreenProfile, const char*>{{800, 480}, "renders/paddle_reminder_800x480.png"},
+        {{1280, 720}, "renders/paddle_reminder_1280x720.png"},
+        {{320, 240}, "renders/paddle_reminder_320x240.png"}}) {
+    ok &= render(machine, provisioner, battery, disp, clock, history, scale,
+                 scale_provisioner, brew, network, shots, prof, path, 0, -1, false, 0, -1,
+                 false, -1, 0, false, false, 0, false, false, false, false, &updates,
+                 &backup, 0, -1, &schedule, false, -1, &bench, 0, 0, 0, false, false,
+                 /*paddle_reminder=*/true);
+  }
   // No-scale Home (classic layout) — toggle the fake to "no scale saved".
   scale_provisioner.set_saved(false);
   ok &= r({320, 240}, "renders/home_noscale_320x240.png");

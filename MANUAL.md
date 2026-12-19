@@ -53,7 +53,8 @@ Settings
 ├─ Micra
 │  ├─ Bluetooth — Scan · saved machine (Setup / Connect / Forget) · Auto connect
 │  ├─ Controls  — Wired paddle* · Paddle wiring* · Chime melody* · Chime volume*
-│  │             · Brew temperature · Boiler enable · Boiler temperature
+│  │             · Paddle reminder* · Brew temperature · Boiler enable
+│  │             · Boiler temperature
 │  ├─ Cleaning* — Auto flush · Flush delay · Backflush cleaning  → cleaning mode
 │  └─ Schedule  — Auto-standby when idle · Show auto-standby timer
 │                · Enable schedules · Same every day · Smart Warm-up
@@ -347,6 +348,9 @@ Plots the live flow rate (or weight) from the scale.
   swallowed (the machine does not start) and the **Reset** pill flashes —
   dismiss the review first, then start the next shot. This prevents an
   expected auto shot from silently running as a manual one.
+- On wired boards, a paddle **left on for 5 minutes** brings up a banner and
+  a chime that repeat every minute until it is flipped back or silenced — see
+  **Paddle reminder** under [Settings → Micra → Controls](#controls).
 
 ---
 
@@ -419,11 +423,28 @@ Plots the live flow rate (or weight) from the scale.
   quiet for that session. With the steam boiler **off** the chime
   follows the coffee boiler alone; with it **on**, both boilers have to be
   there.
-- ⑤ **Brew temperature** — coffee boiler set‑point stepper (0.1 °C steps;
+- ⑤ **Paddle reminder** *(wired‑paddle boards; Banner + chime / Banner /
+  Chime / Off, default Banner + chime)* — what happens when the paddle is
+  left flipped. With Auto shot the machine stops on its own, so the paddle is
+  easy to forget. Once it has been on for **5 minutes** — longer than any
+  shot — Apollo wakes the screen, shows a banner on every tab and plays a
+  short two‑note chime, then does so again **every minute** until you flip
+  the paddle back or tap the banner's **Silence** button.
+
+  ![Paddle reminder banner](docs/img/manual/paddle-reminder.png)
+
+  Flipping the paddle back clears the banner at once. **Silence** quiets
+  that one hold only: the next time the paddle is left on, the reminder
+  starts over. A flush or backflush started from the screen never counts,
+  because the paddle itself has not moved. Each tap on the row cycles to the
+  next choice and plays the chime on the ones that sound it. The chime uses
+  the **Chime volume** above (at `Off` only the banner shows); boards
+  without a speaker offer Banner / Off.
+- ⑥ **Brew temperature** — coffee boiler set‑point stepper (0.1 °C steps;
   long‑press for 0.5 °C).
-- ⑥ **Boiler enable** — steam boiler on/off.
-- ⑦ **Boiler temperature** — one of the Micra's three steam levels (shown as
-  Level 1–3 with the temperature underneath).
+- ⑦ **Boiler enable** — steam boiler on/off.
+- **Boiler temperature** *(scroll down)* — one of the Micra's three steam
+  levels (shown as Level 1–3 with the temperature underneath).
 
 ### Cleaning *(paddle‑capable boards)*
 

@@ -13,6 +13,7 @@
 #include "core/provisioner.h"
 #include "core/settings_backup.h"
 #include "core/update_check.h"
+#include "core/paddle_reminder.h"
 #include "core/ready_chime.h"
 #include "core/dose.h"
 #include "core/dose_settings.h"
@@ -290,6 +291,11 @@ class App {
   // to flash). Tap or timeout dismisses.
   void show_toast(const char* msg);
   void dismiss_toast();
+  // Paddle reminder (issue #19): the Controls row, the banner's Silence
+  // button, and a sim pose that puts the banner up without the five minutes.
+  void cycle_paddle_reminder();
+  void silence_paddle_reminder();
+  void pose_paddle_reminder();
   // Sim-only pose: seed the unwired capture ring with a synthetic pre-shot
   // baseline + pour ramp and run the mid-shot handoff as if the detector just
   // confirmed — renders the back-filled live shot plot deterministically.
@@ -443,6 +449,10 @@ class App {
   uint32_t paddle_trip_seen_ = 0;   // last paddle_trip_seq (modal on change)
   lv_obj_t* toast_ = nullptr;          // transient message card (lv_layer_top)
   lv_timer_t* toast_timer_ = nullptr;  // its auto-dismiss timer
+  lv_obj_t* reminder_banner_ = nullptr;  // "paddle is still on" card (lv_layer_top)
+  void paddle_reminder_tick();           // from refresh(): latch, chime, banner
+  void show_reminder_banner();
+  void dismiss_reminder_banner();
   uint32_t unwired_shot_t0_ = 0;   // lv_tick of the detected shot's retro start
                                    // (captured on the kBrewing edge; drives the
                                    // shot-aligned review repaint)
@@ -539,6 +549,10 @@ class App {
   // it survives refreshes AND theme rebuilds — its whole job is remembering
   // that this warm-up has already been announced.
   core::ReadyChime ready_chime_;
+  // The paddle-left-on latch, a member for the same reason: its count and its
+  // silenced flag must outlive refreshes and theme rebuilds.
+  core::PaddleReminder paddle_reminder_;
+  core::PaddleReminderMode paddle_reminder_mode_ = core::kPaddleReminderDefault;
   // Scheduled on/standby. The engine is a member for the same reason: its
   // consumed-slot latches must outlive refreshes and theme rebuilds. ~80 B of
   // internal .bss for the engine + the working config copy; no heap, no task.

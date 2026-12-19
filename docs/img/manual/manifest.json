@@ -391,6 +391,15 @@
     ]
   },
   {
+    "src": "renders/paddle_reminder_800x480.png",
+    "out": "paddle-reminder.png",
+    "size": [
+      800,
+      480
+    ],
+    "callouts": []
+  },
+  {
     "src": "renders/schedule_warn_modal_800x480.png",
     "out": "schedule-warn-modal.png",
     "size": [

@@ -192,6 +192,16 @@ ends, history — lives in `docs/adr/` (index by area and date in `docs/adr/READ
 - Per-slot bitmask of `ParkSource` (saver / portal / shot) on the arbiter. Scales park for saver + portal; bench role also for shot (phase != kIdle); the Micra for the portal only.
 - A partner Umbra dozes on saver/portal only — yielding the radio must never doze it.
 
+## Paddle reminder (v1.6, issue #19)
+
+- `core::PaddleReminder` (include/core/paddle_reminder.h), fed from
+  `App::refresh()` with the PHYSICAL paddle level: first fire at 300 s on,
+  then every 60 s until Silence or the paddle goes off. Apollo's own flush
+  and backflush never count. Keep `make test-reminder` green.
+- NVS `padrem` (an ADD; bit 0 banner, bit 1 chime, absent = 3). The banner is
+  a `lv_layer_top` card, never a line in a Home card.
+- → docs/adr/2026-12-15-paddle-reminder.md
+
 ## Static IP
 
 - Set ONLY on the WiFi setup portal (`TokenSetup::handle_wifi` validates with

@@ -111,6 +111,10 @@ void DisplaySettings::set_ready_chime_melody(int melody) {
   config_.set_ready_chime_melody(melody);
 }
 
+int DisplaySettings::paddle_reminder() const { return config_.paddle_reminder(); }
+
+void DisplaySettings::set_paddle_reminder(int mode) { config_.set_paddle_reminder(mode); }
+
 void DisplaySettings::set_ready_chime_volume(int percent) {
   config_.set_ready_chime_volume(percent);
 }
