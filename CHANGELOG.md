@@ -9,7 +9,7 @@ maps — plain ASCII plus `— – → … × ' "` — or they render as empty b
 Each version lists `### Features` first, then `### Fixes` (the device shows
 the headings as plain lines); leave out a list that would be empty.
 
-## Unreleased
+## v1.6.0
 
 ### Features
 - **Paddle reminder.** Leave the paddle on for five minutes and Apollo shows a banner and plays a short chime, then again every minute until you flip it back or tap Silence. Pick Banner + chime, Banner, Chime or Off under Settings → Micra → Controls.
