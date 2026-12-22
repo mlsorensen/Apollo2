@@ -1,0 +1,4 @@
+
+### Features
+- **Paddle reminder.** Leave the paddle on for five minutes and Apollo shows a banner and plays a short chime, then again every minute until you flip it back or tap Silence. Pick Banner + chime, Banner, Chime or Off under Settings → Micra → Controls.
+

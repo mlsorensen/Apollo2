@@ -1,1 +1,1 @@
-window.APOLLO2_VERSION = "v1.5.0";
+window.APOLLO2_VERSION = "v1.6.0";
