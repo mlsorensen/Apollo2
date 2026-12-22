@@ -73,7 +73,7 @@ record's header; do not edit by hand.
 - 2026-11-04 [The graph legend's box: shaped to its digits, unit pinned, no repaint throttle](2026-11-04-graph-legend-sizing.md) (Accepted; last changed 2026-12-02)
 - 2026-11-07 [Settings rows have one standard height per tier; controls are sized to fit it](2026-11-07-settings-rows-standard-height.md) (Accepted; last changed 2026-11-07)
 - 2026-12-02 [Pausing the live graph: a tap holds the picture while the rings keep recording](2026-12-02-live-graph-pause.md) (Open; last changed 2026-12-02)
-- 2026-12-15 [Paddle reminder: an alarm once the paddle has been on for five minutes, repeating every minute](2026-12-15-paddle-reminder.md) (Open; last changed 2026-12-18)
+- 2026-12-15 [Paddle reminder: an alarm once the paddle has been on for five minutes, repeating every minute](2026-12-15-paddle-reminder.md) (Open; last changed 2026-12-21)
 
 #### display
 
@@ -159,7 +159,7 @@ record's header; do not edit by hand.
 | 2026-11-04 | 2026-12-02 | [The graph legend's box: shaped to its digits, unit pinned, no repaint throttle](2026-11-04-graph-legend-sizing.md) | ux | Accepted |
 | 2026-11-07 | 2026-11-07 | [Settings rows have one standard height per tier; controls are sized to fit it](2026-11-07-settings-rows-standard-height.md) | ux | Accepted |
 | 2026-12-02 | 2026-12-02 | [Pausing the live graph: a tap holds the picture while the rings keep recording](2026-12-02-live-graph-pause.md) | ux | Open |
-| 2026-12-15 | 2026-12-18 | [Paddle reminder: an alarm once the paddle has been on for five minutes, repeating every minute](2026-12-15-paddle-reminder.md) | ux | Open |
+| 2026-12-15 | 2026-12-21 | [Paddle reminder: an alarm once the paddle has been on for five minutes, repeating every minute](2026-12-15-paddle-reminder.md) | ux | Open |
 <!-- index:end -->
 
 ## Conventions

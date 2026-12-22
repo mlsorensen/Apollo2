@@ -1,8 +1,8 @@
 # Paddle reminder: an alarm once the paddle has been on for five minutes, repeating every minute
 
-- **Status:** Open (built, host-tested and checked in the simulator; no bench result is recorded yet for the chime on a speaker, the banner on a device, or the length of the machine's own cleaning cycle)
+- **Status:** Open (run on a device as v1.6.0-beta.1 and passed; the length of the machine's own cleaning cycle against the 300 s is not recorded)
 - **Area:** ux
-- **First decided:** 2026-12-15 · **Last changed:** 2026-12-18
+- **First decided:** 2026-12-15 · **Last changed:** 2026-12-21
 - **Boards:** all with a wired paddle (the sense line is the input); the chime half only where there is a speaker
 
 ## Context
@@ -78,8 +78,9 @@ Constants: `kPaddleReminderMs` = 300 s, `kPaddleReminderRepeatMs` = 60 s
 and the 60 s repeats; off clears and re-arms the full interval; silence holds
 until the paddle goes off; the 49-day clock wrap; the stored setting's
 sanitising. Simulator renders `paddle_reminder_{800x480,1280x720,320x240}`
-show the banner, and `micra_controls_800x480` the row. Nothing here has been
-recorded on a device, which is what keeps this record Open.
+show the banner, and `micra_controls_800x480` the row. v1.6.0-beta.1 was run
+on a device and the reminder passed (2026-12-21); no measurements were taken.
+The machine's cleaning cycle has not been timed, which keeps this record Open.
 
 ### Alternatives and dead ends
 
@@ -99,6 +100,7 @@ recorded on a device, which is what keeps this record Open.
 
 - 2026-12-15: issue #19 opened with a 300 s interval repeating at 300 s.
 - 2026-12-18: the repeat shortened to 60 s, and every alarm wakes the screen.
+- 2026-12-21: passed on a device as v1.6.0-beta.1; released in v1.6.0.
 
 ### Sources
 
