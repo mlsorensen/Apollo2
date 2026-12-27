@@ -33,7 +33,7 @@ unwired. The one‑page sheets are linked per board in the table above.
 |---|---|---|---|
 | **Built‑in opto** | 4.3C | No | Three wires, no module |
 | **Opto cable** (the usual choice) | P4 | No | Needs a small opto module |
-| **[Apollo Link](WIRING.md#apollo-link-optional-p4-boards)** | P4 | **Yes** | Open‑hardware board; the same cable powers the display |
+| **[Apollo Link](WIRING.md#apollo-link-optional-p4-boards)** | P4 | **Yes** | Open‑hardware board; the same cable can power the display |
 
 Photos and background: [wiring guide](WIRING.md).
 

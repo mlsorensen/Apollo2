@@ -216,7 +216,10 @@ The module sits happily there.
 
 The whole cable can be validated before it ever touches the machine. Connect
 it to Apollo, power up, and turn on **Settings → Micra → Controls → Wired
-paddle**. Apollo relays the paddle regardless of anything else, so:
+paddle**. If a scale is already saved, set the shot mode on Home to **Manual**
+for the test: in Shot detect the paddle does not run the timer, and in Shot
+detect and Auto shot Apollo refuses a flip while the scale is not connected.
+Then:
 
 1. **Touch the two paddle‑sense wires together** — to Apollo that's the
    paddle flipping ON. On a P4 build the opto module's **red LED lights**
@@ -352,11 +355,14 @@ the two **paddle** wires (P1 and P2) touched together as the paddle.
    would work exactly as stock.
 2. **Apollo on.** Plug Apollo into the Link and power Apollo from its own
    USB‑C. The green LED comes **on**: Apollo owns the paddle. Turn on
-   **Settings → Micra → Controls → Wired paddle**.
+   **Settings → Micra → Controls → Wired paddle**, and with a scale saved set
+   the shot mode on Home to **Manual** for the test. The LED alone does not
+   prove the plug: rotated 180°, its CTRL wire sits on 5 V and the LED lights too.
 3. **Paddle through Apollo.** Touch P1 to P2 again: the **shot timer on the
    Home screen starts** (Apollo saw the paddle) and the meter reads
    **closed** again — but this time Apollo closed the Micra line itself.
-   Separate the wires: the timer stops and the meter opens.
+   Separate the wires: the timer stops and the meter opens. A meter that reads
+   closed all the time means a rotated plug.
 4. **Optional: power through the Link.** Only once steps 1 to 3 pass, unplug
    Apollo's own USB‑C and plug the adapter into the Link: Apollo boots from
    the cable.
@@ -374,7 +380,7 @@ shot timer (or pops the Wired‑paddle reminder if that switch is off). If
 you'd rather not involve the machine yet, a multimeter in continuity mode
 across the MW and MB wires stands in for the Micra: it reads closed while the
 paddle is on, and the timer still runs. Only then plug the adapter into the
-Link, if you are using one. A working Link proves every wire landed on the right pin *before* the
+Link, if you are using one (unplug Apollo's own USB‑C first). A working Link proves every wire landed on the right pin *before* the
 adapter's 5 V goes through it; the Apollo end is a plain 2 × 7 plug with
 nothing to stop it going in rotated, and a rotated plug with power behind it
 can destroy the P4. Without that power it can't.

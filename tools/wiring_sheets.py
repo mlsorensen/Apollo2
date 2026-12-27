@@ -473,7 +473,10 @@ UNDO = ("<b>With this cable the paddle works only while Apollo is running.</b> T
 WARN = "UNPLUG THE MICRA FROM THE WALL before you open it. Match the letters A, B, C, D."
 PLUG = "Plug in <b>A, B, C, D</b> as drawn."
 FLIP = "<b>Test, Micra still unplugged:</b> with Apollo on, flip the paddle. The shot timer must run."
-CLOSE = "Refit any connectors you pulled off, then the top panel."
+CLOSE = "Refit any connectors you pulled off, then the top panel. On Home, pick <b>Auto shot</b>."
+# With a scale saved, Shot detect never runs the timer from the paddle, and both
+# scale modes refuse a flip while the scale is away: a good cable would fail.
+MANUAL = " Scale already saved? Tap the shot mode on Home to <b>Manual</b> for the tests."
 TEST = ("Meter on continuity, <b>red probe on A, black on B</b>. Touch C and D together: it beeps. "
         "Let go: it stops.")
 TOOLS = ["wire stripper", "bullet plug crimper", "small screwdriver", "multimeter"]
@@ -503,9 +506,9 @@ def opto_sheet(n, size, boards, x_board):
             "Build the block and the module end as drawn.",
             "<b>Power Apollo off</b>, then plug in the block.",
             "Power on. In <b>Settings &#8594; Micra &#8594; Controls</b> set <b>Wired paddle</b> on and "
-            "<b>Paddle wiring</b> to <b>Opto cable</b>.",
+            "<b>Paddle wiring</b> to <b>Opto cable</b>." + MANUAL,
             TEST + " The module's red LED lights too. If <i>Paddle disconnected</i> pops up, tap Reset.",
-            "Cover the module in heat-shrink.",
+            "Cover the module in heat-shrink, and the block's screws with tape.",
         ]),
         "<h2>Install it</h2>" + ol(ACCESS + [
             PLUG + " Tuck the module by the hot-water tap.", FLIP, CLOSE], 5), UNDO, TOOLS, part_photo=block_photo(x_board))
@@ -516,24 +519,25 @@ def link_sheet(n, size, boards, x_board):
         n, f"Paddle wiring: P4 {size}, Apollo Link", boards,
         "UNPLUG THE MICRA FROM THE WALL before you open it. The Link's USB-C is optional. If you use it, "
         "plug it in LAST: with power on, a plug the wrong way round can destroy the display.",
-        ["Apollo Link board", "5-wire cable", "14-way plug (2 &#215; 7)", "JST PH plugs + pins, 5-way and 4-way",
+        ["Apollo Link board", "5-wire cable", "14-way (2 &#215; 7) plug, Omron XG2A-1401", "JST PHR-5 and PHR-4 plugs + crimp pins",
          "4 bullet plugs: 2 male, 2 female", "<i>optional:</i> USB-C 5 V adapter, 1.5 A min."],
         [draw_link_header_x() if x_board else draw_link_header(), draw_link_machine()],
         "<h2>Make and test the cable</h2>" + ol([
             "Build the cables as drawn. Squeeze the 14-way plug shut. Colours are examples: <b>go by the printed names</b>.",
             "<b>Link USB-C empty.</b> Plug the cable into Apollo, then power Apollo from its own USB-C.",
-            "The Link's <b>green LED must light</b>. If not, stop: the plug is in the wrong place.",
+            "The Link's <b>green LED must light</b> within seconds. If not, stop: the plug is in the wrong place.",
             "In <b>Settings &#8594; Micra &#8594; Controls</b> set <b>Wired paddle</b> on and "
-            "<b>Paddle wiring</b> to <b>Apollo Link</b>.",
+            "<b>Paddle wiring</b> to <b>Apollo Link</b>." + MANUAL,
             "Meter on continuity across A and B. Touch C and D together: it beeps and the shot timer runs. "
-            "Then unplug the cable from Apollo and touch again: <b>it must still beep</b>.",
+            "Let go: <b>both stop</b>. If not, the 14-way plug is the wrong way round.",
+            "Power Apollo off, touch C and D again: <b>it must still beep</b>.",
         ]),
         "<h2>Install it</h2>" + ol(ACCESS + [
             PLUG + " Mount the Link low, clear of the brew head.",
             "<b>Test, Micra still unplugged, Link USB-C empty:</b> "
             "with Apollo on, flip the paddle. The shot timer must run.",
-            "<b>Optional, once the test passes:</b> plug the adapter into the Link to power Apollo.",
-            CLOSE], 5),
+            "<b>Optional, once the test passes:</b> unplug Apollo's own USB-C, then plug the adapter into the Link.",
+            CLOSE], 6),
         "<b>With the Link, the paddle still works when Apollo is off.</b>", LINK_TOOLS, "tight")
 
 
@@ -545,7 +549,7 @@ SHEETS = {
             "Crimp the four plugs on one end of the cable. <b>Black gets two plugs</b>, B and C.",
             "Power Apollo off. Screw the bare ends into <b>DO0</b> (red), <b>GND</b> (black) and "
             "<b>DI0</b> (white). Go by the printed names.",
-            "Power Apollo on. Turn on <b>Settings &#8594; Micra &#8594; Controls &#8594; Wired paddle</b>.",
+            "Power Apollo on. Turn on <b>Settings &#8594; Micra &#8594; Controls &#8594; Wired paddle</b>." + MANUAL,
             TEST + " If <i>Paddle disconnected</i> pops up, tap Reset and try again.",
         ]),
         "<h2>Install it</h2>" + ol(ACCESS + [PLUG, FLIP, CLOSE], 4), UNDO, TOOLS, "roomy"),
