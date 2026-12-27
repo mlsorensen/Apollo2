@@ -1,5 +1,23 @@
 # Wiring the paddle (Auto shot)
 
+## Start here: one page per setup
+
+Pick your row, print the page, follow the numbers. Each sheet is complete on
+its own: parts, drawing, steps and test.
+
+| Your Apollo | Wiring | Sheet |
+|---|---|---|
+| **4.3C / 4.3C‑BOX** (ESP32‑S3) | cable only | [**PDF**](wiring/wiring-s3-4.3c.pdf) · [picture](wiring/wiring-s3-4.3c.png) |
+| **P4 5" or 4.3"** | opto cable (the usual choice) | [**PDF**](wiring/wiring-p4-5-4.3-opto-cable.pdf) · [picture](wiring/wiring-p4-5-4.3-opto-cable.png) |
+| **P4 5" or 4.3"** | [Apollo Link](#apollo-link-optional-p4-boards) board | [**PDF**](wiring/wiring-p4-5-4.3-apollo-link.pdf) · [picture](wiring/wiring-p4-5-4.3-apollo-link.png) |
+| **P4 X 8"** | opto cable (the usual choice) | [**PDF**](wiring/wiring-p4-x8-opto-cable.pdf) · [picture](wiring/wiring-p4-x8-opto-cable.png) |
+| **P4 X 8"** | [Apollo Link](#apollo-link-optional-p4-boards) board | [**PDF**](wiring/wiring-p4-x8-apollo-link.pdf) · [picture](wiring/wiring-p4-x8-apollo-link.png) |
+
+The rest of this page is the background: photos, the reasons behind each
+part, and what to do when something is off.
+
+## What this does
+
 This is the **optional** hardware step that unlocks **Auto shot** (the
 firmware stops the shot at your target weight) and **auto‑flush**. Apollo sits
 *in the middle* of the Micra's paddle circuit: the physical paddle switch now
@@ -37,6 +55,9 @@ it), but you will have the machine open — **unplug the Micra first**.
   [2.54 mm screw‑terminal block](https://a.co/d/0eVdsD4h) that clips onto the
   P4's GPIO header makes the board‑side connection clean and solder‑free —
   three slots on the pins, the fourth holding the two parts.
+
+**Tools:** a wire stripper, a crimper for insulated bullet connectors, a small
+screwdriver and a multimeter for the test.
 
 (P4 boards have an optional alternative to the module and the splice: the
 [Apollo Link](#apollo-link-optional-p4-boards) board, described at the end
@@ -105,6 +126,16 @@ near the header's end (per the schematic — the photos below show the 5";
 double‑check the silkscreen before clipping on):
 
 ![The P4 header corner — GND, 52, 51 in a row](img/wiring/p4-header-pins.jpg)
+
+**Which row of holes?** The two rows of labels are stacked in the same order
+as the two rows of holes. GND, 52 and 51 are the labels farther from the
+header, and their holes are the row **nearest the labels** (the yellow box).
+The row at the board edge is 48, 47, 46.
+
+**On the X 8"** the pins and the rows are the same, but the header runs
+vertically and the names start with IO. With the back of the board
+facing you and the USB connectors on the left, GND, IO52 and IO51 are at the **top**, again in the holes
+nearest the labels.
 
 The cable can run out through a hole in the 3D‑printed backplate. From there,
 the opto module provides the isolation, and two small parts in the terminal
@@ -228,8 +259,9 @@ nothing else.
   off, unplugged, rebooting or mid‑update, and hand it to Apollo only while
   Apollo is running. The "paddle works only through Apollo" caveat at the
   top of this page no longer applies.
-- **One cable, no USB lead at the display.** A USB‑C power adapter plugs
-  into the Link, and the same 5‑wire cable that carries the paddle also
+- **One cable, no USB lead at the display (optional).** The Link itself does
+  not need its USB‑C port: Apollo can keep its own power supply. If you do
+  plug a USB‑C adapter into the Link, the same 5‑wire cable that carries the paddle also
   powers Apollo through its GPIO header.
 
 Everything about it lives in the repo under
@@ -246,14 +278,20 @@ rev 0.6 board in service keeps working.
 
 **Parts:** the Link board, assembled; two JST PH housings (PHR‑5 for the
 Apollo side, PHR‑4 for the machine side) with their crimp contacts; a
-5‑conductor 24 AWG cable; a USB‑C 5 V adapter rated **1.5 A or more** (a
+5‑conductor 24 AWG cable; optionally, to power Apollo through
+the Link, a USB‑C 5 V adapter rated **1.5 A or more** (a
 battery unit draws about 1 A while charging; battery‑less, about 0.6 A); and a
 2 × 7 plug for the Apollo end of the cable — an IDC plug such as the Omron
 XG2A‑1401 with 28 AWG wire lies flat against the board (a 2.54 mm crimp
 housing works too, standing taller).
 
+**Extra tools for the Link cables:** a crimper made for small JST PH contacts
+(the bullet‑connector crimper does not fit them), and pliers or a small vise
+to press the IDC plug shut. Pre‑crimped JST PH leads save buying the crimper.
+
 **Apollo end.** The Link uses a second set of pins at the **5 V end** of the
-P4's 40‑pin header (the end nearest the RTC connector). The header's
+P4's 40‑pin header (on the 5 and the 4.3 the end nearest the RTC connector, on the X the
+bottom end, seen from the back with the USB connectors on the left). The header's
 silkscreen prints the GPIO *names*, so the five wires land on:
 
 | wire | header label |
@@ -264,8 +302,9 @@ silkscreen prints the GPIO *names*, so the five wires land on:
 | SENSE | **5** (GPIO 5) |
 | CTRL | **4** (GPIO 4) |
 
-Those sit inside a 2 × 7 rectangle running from **4 … 3V3** on the outer row
-and **GND … 5V** on the inner row, so a 14‑way IDC plug (Omron XG2A‑1401)
+Those sit inside a 2 × 7 rectangle at the very end of the header. The holes
+nearest the labels are **4 … 3V3** and the holes at the board edge are
+**GND … 5V** (the labels are stacked in the same order as the holes), so a 14‑way IDC plug (Omron XG2A‑1401)
 covers them in one go; the other positions in the block stay unwired, since
 they carry the I2C bus (**SCL**, **SDA**), the console UART (**37**, **38**),
 **2** and 3.3 V. The corner pins the opto cable uses (**GND / 52 / 51**) stay
@@ -278,7 +317,8 @@ Paddle wiring** names the one in use (Auto, the default, watches both).
 silkscreen: GND, 5V, DRV, SENSE, CTRL. J2 (marked *Micra: paddle tap*)
 goes to the machine: **P1** and **P2** to the two paddle‑switch wires,
 **MW** and **MB** to the Micra's white and black. The USB‑C port marked
-*PWR* is the 5 V supply.
+*PWR* is the optional 5 V supply for Apollo; leave it empty if Apollo has its
+own. Fit the 5V wire either way: from rev 0.7 the sense input runs from it.
 
 **The green LED** means *Apollo has the paddle*. Apollo switches it on a
 few seconds into every boot and keeps it on for as long as the firmware is
@@ -305,21 +345,23 @@ the paddle works *without* Apollo. Set up with a multimeter in continuity
 mode across the two **Micra‑side** wires (the ones for MW and MB), and use
 the two **paddle** wires (P1 and P2) touched together as the paddle.
 
-1. **Apollo off.** Power the Link from its USB‑C but leave Apollo unplugged
-   from the Link's *APOLLO* connector (or simply powered down). Touch P1 to
+1. **Apollo off.** Leave the Link's USB‑C empty and Apollo unplugged from
+   the Link's *APOLLO* connector (or simply powered down). Touch P1 to
    P2: the meter must read **closed**, and the Link's green LED stays
    **dark**. That is the paddle reaching the Micra in copper — the machine
    would work exactly as stock.
-2. **Apollo on.** Plug Apollo into the Link and let it boot (with nothing
-   on Apollo's own USB‑C, it is now running from the Link — that proves the
-   power path). The green LED comes **on**: Apollo owns the paddle. Turn on
+2. **Apollo on.** Plug Apollo into the Link and power Apollo from its own
+   USB‑C. The green LED comes **on**: Apollo owns the paddle. Turn on
    **Settings → Micra → Controls → Wired paddle**.
 3. **Paddle through Apollo.** Touch P1 to P2 again: the **shot timer on the
    Home screen starts** (Apollo saw the paddle) and the meter reads
    **closed** again — but this time Apollo closed the Micra line itself.
    Separate the wires: the timer stops and the meter opens.
+4. **Optional: power through the Link.** Only once steps 1 to 3 pass, unplug
+   Apollo's own USB‑C and plug the adapter into the Link: Apollo boots from
+   the cable.
 
-If all three behave, the install will work, and so will the machine on the
+If they all behave, the install will work, and so will the machine on the
 days Apollo is unplugged.
 
 ### Installing it
@@ -332,7 +374,7 @@ shot timer (or pops the Wired‑paddle reminder if that switch is off). If
 you'd rather not involve the machine yet, a multimeter in continuity mode
 across the MW and MB wires stands in for the Micra: it reads closed while the
 paddle is on, and the timer still runs. Only then plug the adapter into the
-Link. A working Link proves every wire landed on the right pin *before* the
+Link, if you are using one. A working Link proves every wire landed on the right pin *before* the
 adapter's 5 V goes through it; the Apollo end is a plain 2 × 7 plug with
 nothing to stop it going in rotated, and a rotated plug with power behind it
 can destroy the P4. Without that power it can't.
@@ -350,7 +392,7 @@ visible difference is that the paddle keeps working when Apollo is off.
 | What you see | Likely cause | Do |
 |---|---|---|
 | The pump runs the moment Apollo boots, no paddle touched | The plug is rotated 180° (the DRV wire is on a 5 V pin) | Unplug the Apollo end, turn it around |
-| Green LED dark while Apollo is running | The plug is shifted along the header, or the J1 wires are in the wrong order | Re‑seat it one pair in from the 5 V end; check J1 reads GND, 5V, DRV, SENSE, CTRL |
+| Green LED dark while Apollo is running | The plug is shifted along the header, or the J1 wires are in the wrong order | Re‑seat it flush with the 5 V end of the header, covering its last seven pairs; check J1 reads GND, 5V, DRV, SENSE, CTRL |
 | LED lit, paddle flips do nothing on Apollo | SENSE not on GPIO 5, or P1/P2 not on the paddle wires (rev 0.7: U4 or D2 fitted backwards) | Check the plug position and the J2 wires |
 | Touch or sound stops while the Link is plugged in | A wire landed on SCL/SDA — the plug is rotated | Unplug it; nothing is damaged without the Link's power |
 | Apollo runs from its own USB but not from the Link | 5V/GND not on the 5V/GND pins, or the PTC has tripped | Fix the plug; a tripped PTC resets by itself once the adapter is unplugged |

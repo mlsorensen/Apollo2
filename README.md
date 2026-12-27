@@ -98,7 +98,8 @@ Pick a board from the **[Which board?](#which-board)** table below — three of
 them come as finished boxes that need no assembly at all. A Bluetooth scale is
 optional but unlocks the shot timer, flow graph, and brew‑by‑weight. Wiring
 the machine's paddle (for Auto shot) is optional too, and can always be added
-later — see the [wiring guide](docs/WIRING.md) (which also covers the
+later — see the [wiring guide](docs/WIRING.md), which has a printable
+one‑page sheet for each board (and one for the
 optional Apollo Link board — **P4 boards only**, not the S3‑4.3C).
 
 ### 2. Flash the firmware
@@ -223,14 +224,15 @@ Four boards are supported, and each has its own firmware image. Every one of
 them delivers the full brew‑by‑weight experience with **zero wiring** (via Shot
 detect); the wiring column only matters if you *also* want **Auto shot** — the
 wired‑paddle mode where the machine's own paddle starts the shot and the
-firmware cuts it at target weight.
+firmware cuts it at target weight. Each **sheet** is a one‑page PDF with the
+parts, the drawing and the steps.
 
 | Pick | Best for | Screen | Enclosure | Auto‑shot wiring *(optional)* | Performance |
 |------|----------|--------|-----------|-------------------------------|-------------|
-| [ESP32‑P4‑WIFI6‑Touch‑LCD‑5](https://www.waveshare.com/esp32-p4-wifi6-touch-lcd-5.htm) (SKU 33762) | **Mounting on the Micra** | 5" 1280×720 | [3D‑printed shell](hardware/3d-prints/) | DIY cable with an external opto module | **Best** |
-| [ESP32‑P4‑WIFI6‑Touch‑LCD‑4.3](https://www.waveshare.com/esp32-p4-wifi6-touch-lcd-4.3.htm) | **Mounting on the Micra, smaller screen** | 4.3" 800×480 | [3D‑printed shell](hardware/3d-prints/) | DIY cable with an external opto module | **Best** |
-| [ESP32‑S3‑Touch‑LCD‑4.3C **BOX**](https://www.waveshare.com/esp32-s3-touch-lcd-4.3c.htm?sku=33630) (SKU 33630) | **Mounting on the Micra with nothing to build** | 4.3" 800×480 | Finished box | **Built‑in opto** — three wires into screw terminals, nothing to build (the optional Apollo Link board is P4‑only and does not fit this box) | Good |
-| [ESP32‑P4‑WIFI6‑Touch‑LCD‑X **8" box**](https://www.waveshare.com/esp32-p4-wifi6-touch-lcd-7-8-10.1.htm) | **Counter‑top companion** | 8" 1280×800 | Finished box | DIY cable with an external opto module | **Best** |
+| [ESP32‑P4‑WIFI6‑Touch‑LCD‑5](https://www.waveshare.com/esp32-p4-wifi6-touch-lcd-5.htm) (SKU 33762) | **Mounting on the Micra** | 5" 1280×720 | [3D‑printed shell](hardware/3d-prints/) | Opto cable ([sheet](docs/wiring/wiring-p4-5-4.3-opto-cable.pdf)) or Apollo Link ([sheet](docs/wiring/wiring-p4-5-4.3-apollo-link.pdf)) | **Best** |
+| [ESP32‑P4‑WIFI6‑Touch‑LCD‑4.3](https://www.waveshare.com/esp32-p4-wifi6-touch-lcd-4.3.htm) | **Mounting on the Micra, smaller screen** | 4.3" 800×480 | [3D‑printed shell](hardware/3d-prints/) | Opto cable ([sheet](docs/wiring/wiring-p4-5-4.3-opto-cable.pdf)) or Apollo Link ([sheet](docs/wiring/wiring-p4-5-4.3-apollo-link.pdf)) | **Best** |
+| [ESP32‑S3‑Touch‑LCD‑4.3C **BOX**](https://www.waveshare.com/esp32-s3-touch-lcd-4.3c.htm?sku=33630) (SKU 33630) | **Mounting on the Micra with nothing to build** | 4.3" 800×480 | Finished box | Built‑in opto, 3 wires ([sheet](docs/wiring/wiring-s3-4.3c.pdf)) | Good |
+| [ESP32‑P4‑WIFI6‑Touch‑LCD‑X **8" box**](https://www.waveshare.com/esp32-p4-wifi6-touch-lcd-7-8-10.1.htm) | **Counter‑top companion** | 8" 1280×800 | Finished box | Opto cable ([sheet](docs/wiring/wiring-p4-x8-opto-cable.pdf)) or Apollo Link ([sheet](docs/wiring/wiring-p4-x8-apollo-link.pdf)) | **Best** |
 
 **Start with the ESP32‑P4‑WIFI6‑Touch‑LCD‑5.** It's the recommended
 mount‑on‑the‑Micra option: the P4 is much faster than the S3 (32 MB flash +
@@ -250,7 +252,7 @@ only small board that arrives as a finished box *and* has the opto‑isolators
 built in, so Auto shot is three wires into screw terminals with no cable to
 assemble — genuinely the least‑hacking route to a fully wired setup. The
 trade is speed: it's the slower part. (The [wiring guide](docs/WIRING.md)
-covers both styles.)
+has photos and background.)
 
 **The X 8" box is the counter‑top companion** — the same P4 electronics behind
 the biggest screen, in a finished enclosure, for sitting beside the machine

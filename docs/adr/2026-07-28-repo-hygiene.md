@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** ota-release
-- **First decided:** 2026-07-28 · **Last changed:** 2026-09-09
+- **First decided:** 2026-07-28 · **Last changed:** 2026-12-27
 - **Boards:** all
 
 ## Context
@@ -15,7 +15,7 @@ not compile here ([each case](#evidence)).
 
 ## Decision
 
-**Generated artifacts are never committed.** The embedded History web page
+**Generated build artifacts are never committed.** The embedded History web page
 (`include/platform_esp32/webapp_dist.h`, a gzipped blob) is git-ignored and a
 build output: every device build and flash target depends on it, `make clean`
 removes it, and the release workflow builds it before `pio run`. Node is a
@@ -23,6 +23,12 @@ dev dependency of device builds (not of `make sim`); bare `pio run` needs
 `make webapp` first. The same rule covers the vendored esp-web-tools bundle.
 Accept the toolchain dependency, not the drift
 ([why not a documented manual step](#alternatives-and-dead-ends)).
+
+**Generated documentation is committed.** The manual's screenshots
+(`docs/img/`, `make docs-img`) and the one-page wiring sheets
+(`docs/wiring/`, `make wiring-sheets`) exist to be read and shared from the
+repository, so they are regenerated and committed in the change that alters
+what they show.
 
 **Every photo is stripped of EXIF, GPS and XMP before it is committed**,
 losslessly, with a throwaway script each time; nothing for it lives in
@@ -94,6 +100,7 @@ not build for this project on either chip ([what fails](#ev-hybrid);
 - 2026-09-09: S3 hybrid attempt abandoned (notes only).
 - 2026-09-29: the vendored esp-web-tools bundle is built, not committed,
   under the same rule (`8bae197`; see the web-flasher record).
+- 2026-12-27: the rule narrowed to build output; generated docs are committed.
 
 ### Sources
 

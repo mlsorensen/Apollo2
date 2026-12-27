@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** hardware
-- **First decided:** 2026-07-18 · **Last changed:** 2026-11-03
+- **First decided:** 2026-07-18 · **Last changed:** 2026-12-27
 - **Boards:** S3-4.3C (expander); P4-5, P4-4.3, X 8" (native GPIO). The 2-inch S3, 7B and 4.3B have no paddle path (pins -1).
 
 ## Context
@@ -67,6 +67,11 @@ pairs](#ev-glitch).
   of the expander); on the output side OUT to Micra white, GND to Micra
   black. 4.3C brew-by-weight verified 2026-07-18; P4-4.3 paddle confirmed
   2026-07-19 and again on the bench unit 2026-09-11; X 8" 2026-10-16.
+- Which hole is which (all P4 boards): 48/47/46 are the holes at the board
+  edge, GND/52/51 the holes nearest the printed labels; the two label lines
+  stack in the same order as the holes. From the vendor's X pinout drawing
+  and the matching 5" / 4.3" silkscreen (2026-12-27). The X header is the
+  same one mounted vertically, so it has its own wiring sheets.
 - <a id="ev-mask-drop"></a>The expander can ACK its init yet DROP the
   first direction-mask write, leaving the inputs at 0xFF forever (seen on
   hardware). `Paddle::begin()` re-asserts the mask and `sensed()`
@@ -109,6 +114,7 @@ pairs](#ev-glitch).
   (`e61abcc`); 4.3C read-failure fix (`0fec2f2`); a serial `lnksense`
   override for the Link sense pin (`b9d39e0`) replaced the same day,
   unreleased, by the Paddle wiring setting `padwire` (`455e7c9`).
+- 2026-12-27: one-page wiring sheets (`docs/wiring/`, `tools/wiring_sheets.py`).
 
 ### Sources
 

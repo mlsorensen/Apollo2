@@ -21,7 +21,11 @@ accurate and the layering rules there are hard rules:
   Refresh the affected docs/img/*.png from renders/ and re-run `make
   docs-img` (tools/annotate_docs.py + docs/img/manual/manifest.json;
   re-measure callout boxes if the layout moved — the script warns when a
-  render's size changes).
+  render's size changes). The one-page wiring sheets (docs/wiring/) are drawn
+  by `tools/wiring_sheets.py`: a pin, part or wiring-step change goes there
+  too, then `make wiring-sheets`. Generated DOCS (these, docs/img) are
+  committed with the change; generated BUILD output is not.
+  → docs/adr/2026-07-28-repo-hygiene.md
 - Board differences live in `include/platform_esp32/board_config.h` blocks +
   feature macros; driver code never hardcodes pins.
 

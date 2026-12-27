@@ -23,7 +23,7 @@ record's header; do not edit by hand.
 #### hardware
 
 - 2026-07-18 [Board peripherals: the 4.3C's register expander, one ES8311 driver, and battery state from voltage alone](2026-07-18-board-peripherals-audio-battery-expander.md) (Accepted; last changed 2026-11-07)
-- 2026-07-18 [The paddle path by board: expander DI/DO on the 4.3C, native GPIO plus an external opto on the P4s](2026-07-18-paddle-output-path-by-board.md) (Accepted; last changed 2026-11-03)
+- 2026-07-18 [The paddle path by board: expander DI/DO on the 4.3C, native GPIO plus an external opto on the P4s](2026-07-18-paddle-output-path-by-board.md) (Accepted; last changed 2026-12-27)
 - 2026-07-23 [P4 boards power-cycle on USB plug or unplug: a break-before-make power mux, not firmware](2026-07-23-p4-usb-plug-power-cycle.md) (Accepted; last changed 2026-10-02)
 - 2026-07-31 [Protecting the paddle sense pin: 1 kΩ in series, then 100 nF at the pin](2026-07-31-paddle-sense-protection.md) (Open; last changed 2026-11-03)
 - 2026-08-24 [No "Start anyway" override for a paddle flip refused without a scale](2026-08-24-paddle-override-without-scale.md) (Dropped; last changed 2026-10-01)
@@ -33,7 +33,7 @@ record's header; do not edit by hand.
 #### ota-release
 
 - 2026-07-22 [Releases are built by CI and published only after a maintainer approves](2026-07-22-release-process-and-publish-gate.md) (Accepted; last changed 2026-11-07)
-- 2026-07-28 [Repo hygiene: generated output is built, photos are stripped, the S3 hybrid build is a dead end](2026-07-28-repo-hygiene.md) (Accepted; last changed 2026-09-09)
+- 2026-07-28 [Repo hygiene: generated output is built, photos are stripped, the S3 hybrid build is a dead end](2026-07-28-repo-hygiene.md) (Accepted; last changed 2026-12-27)
 - 2026-09-07 [NVS settings are add-only, and a restore from the card is a replace](2026-09-07-nvs-add-only-settings-compat.md) (Accepted; last changed 2026-11-07)
 - 2026-09-07 [OTA install runs in its own early-boot mode, not inside the running app](2026-09-07-ota-install-boot-mode.md) (Accepted; last changed 2026-11-07)
 - 2026-09-08 [P4 flash layout: both app slots stay entirely below the 16 MB boundary](2026-09-08-p4-app-slots-under-16mb.md) (Accepted; last changed 2026-09-30)
@@ -115,7 +115,7 @@ record's header; do not edit by hand.
 | 2026-07-18 | 2026-11-05 | [Acaia driver: weight-stream liveness, the excursion hold, and no vendor references](2026-07-18-acaia-driver-liveness.md) | radio | Accepted |
 | 2026-07-18 | 2026-11-29 | [Auto-stop fires at target minus a learned overshoot, taught only by target-triggered stops](2026-07-18-auto-stop-overshoot-learning.md) | radio | Open |
 | 2026-07-18 | 2026-11-07 | [Board peripherals: the 4.3C's register expander, one ES8311 driver, and battery state from voltage alone](2026-07-18-board-peripherals-audio-battery-expander.md) | hardware | Accepted |
-| 2026-07-18 | 2026-11-03 | [The paddle path by board: expander DI/DO on the 4.3C, native GPIO plus an external opto on the P4s](2026-07-18-paddle-output-path-by-board.md) | hardware | Accepted |
+| 2026-07-18 | 2026-12-27 | [The paddle path by board: expander DI/DO on the 4.3C, native GPIO plus an external opto on the P4s](2026-07-18-paddle-output-path-by-board.md) | hardware | Accepted |
 | 2026-07-18 | 2026-09-09 | [S3 boards: bring NimBLE up before WiFi, and never script a reset over USB-CDC](2026-07-18-s3-boot-order-and-serial-reset-trap.md) | platform | Accepted |
 | 2026-07-19 | 2026-10-17 | [Shot detect (unwired) mode: the weight stream drives the shot state machine](2026-07-19-unwired-shot-detect-mode.md) | radio | Open |
 | 2026-07-22 | 2026-11-03 | [Flush and backflush: one duration everywhere, the sequence in the controller, Standby \| Flush on Home](2026-07-22-flush-and-backflush-on-home.md) | ux | Accepted |
@@ -123,7 +123,7 @@ record's header; do not edit by hand.
 | 2026-07-23 | 2026-10-02 | [P4 boards power-cycle on USB plug or unplug: a break-before-make power mux, not firmware](2026-07-23-p4-usb-plug-power-cycle.md) | hardware | Accepted |
 | 2026-07-25 | 2026-10-30 | [One env while iterating, never build while flashing, the full matrix once as a single invocation](2026-07-25-build-discipline.md) | platform | Accepted |
 | 2026-07-25 | 2026-11-07 | [The P4's SD slot and its C6 radio share one SDMMC controller: probe once, never deinit, recover from bad reads](2026-07-25-sd-slot-shares-the-radio-host.md) | platform | Open |
-| 2026-07-28 | 2026-09-09 | [Repo hygiene: generated output is built, photos are stripped, the S3 hybrid build is a dead end](2026-07-28-repo-hygiene.md) | ota-release | Accepted |
+| 2026-07-28 | 2026-12-27 | [Repo hygiene: generated output is built, photos are stripped, the S3 hybrid build is a dead end](2026-07-28-repo-hygiene.md) | ota-release | Accepted |
 | 2026-07-30 | 2026-11-07 | [Diagnostics that survive until someone looks: the log ring, a bounded /log, and a failed-allocation flight recorder in RTC memory](2026-07-30-diagnostics-that-survive-the-morning.md) | platform | Accepted |
 | 2026-07-31 | 2026-11-03 | [Protecting the paddle sense pin: 1 kΩ in series, then 100 nF at the pin](2026-07-31-paddle-sense-protection.md) | hardware | Open |
 | 2026-08-20 | 2026-12-02 | [On-scale settings are descriptor-driven and owned by the scale](2026-08-20-scale-device-settings.md) | radio | Accepted |

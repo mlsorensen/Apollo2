@@ -38,6 +38,7 @@
 #   make test-felicita      host check of the Felicita frame decode (plain g++, <1 s)
 #   make docs-img           regenerate the manual's annotated screenshots
 #                           (docs/img/manual/) from the sim renders
+#   make wiring-sheets      rebuild the one-page wiring PDFs (docs/wiring/)
 #   make adr-index          regenerate the index in docs/adr/README.md from
 #                           the records' headers (fails on a malformed one)
 #   make print-previews     render the drip-tray 3MFs to docs/img/drip-tray/
@@ -86,7 +87,7 @@ site-vendor:
         build-p4-x-7 build-p4-x-8 build-p4-x-10-1 \
         build-7b build-4-3b build-4-3c build-p4 \
         build-release build-all \
-        webapp site-vendor monitor padsense paddrive sim test-schedule test-battery test-dose test-chime test-reminder test-csv test-felicita docs-img adr-index print-previews lmtoken lmtoken-release lmtoken-publish clean
+        webapp site-vendor monitor padsense paddrive sim test-schedule test-battery test-dose test-chime test-reminder test-csv test-felicita docs-img wiring-sheets adr-index print-previews lmtoken lmtoken-release lmtoken-publish clean
 
 flash: $(WEBAPP_HDR)
 	@tools/flash.sh $(BOARD)
@@ -270,6 +271,12 @@ test-paddle:
 # tools/annotate_docs.py for the update rules when the UI changes.
 docs-img: sim
 	python3 tools/annotate_docs.py
+
+# The one-page wiring sheets (docs/wiring/*.pdf + *.png). Both are committed:
+# re-run and commit them with any change to tools/wiring_sheets.py. Needs
+# Pillow and Chrome or Chromium.
+wiring-sheets:
+	python3 tools/wiring_sheets.py
 
 adr-index:
 	python3 tools/adr_index.py
