@@ -217,8 +217,8 @@ The module sits happily there.
 The whole cable can be validated before it ever touches the machine. Connect
 it to Apollo, power up, and turn on **Settings → Micra → Controls → Wired
 paddle**. If a scale is already saved, set the shot mode on Home to **Manual**
-for the test: in Shot detect the paddle does not run the timer, and in Shot
-detect and Auto shot Apollo refuses a flip while the scale is not connected.
+for the test: in Auto shot Apollo refuses a flip while the scale is not
+connected.
 Then:
 
 1. **Touch the two paddle‑sense wires together** — to Apollo that's the
@@ -242,8 +242,8 @@ you unplugged** for loom access, and put the top panel back on.
 
 ## Afterwards
 
-With **Wired paddle** on (from the bench test above), the **Auto shot** mode
-appears on the Home shot pill and **Auto flush** becomes available. See the
+With **Wired paddle** on (from the bench test above), **Auto shot** is on the
+Home shot pill (tap it if you set Manual for the test) and **Auto flush** becomes available. See the
 [manual](../MANUAL.md) for what each mode does.
 
 ## Apollo Link (optional, P4 boards)

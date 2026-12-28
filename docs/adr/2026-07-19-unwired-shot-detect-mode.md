@@ -2,7 +2,7 @@
 
 - **Status:** Open (shipped and in daily use; the detector thresholds are untuned guesses, there is no UI escape from a false detection mid-shot, and the manual stopwatch was never built)
 - **Area:** radio
-- **First decided:** 2026-07-19 · **Last changed:** 2026-10-17
+- **First decided:** 2026-07-19 · **Last changed:** 2026-12-27
 - **Boards:** all
 
 ## Context
@@ -19,10 +19,18 @@ shot signal on an unwired rig is the scale.
   phases (Idle -> Brewing -> Settling -> Review); the phase-keyed freeze,
   review hold and Reset work unchanged. `ShotTimer.start(t)` takes a
   retroactive stamp, so the duration is honest despite the late confirm.
-- Shot mode is a tri-state `core::ShotMode` Manual / Auto / Detect (NVS
-  `shotmd`): a wired rig can run the detector too, the paddle still relays
-  pass-through, a persisted Auto without a relay degrades to Detect, and no
-  scale paired means Manual whatever is stored ([history](#history)).
+- **Detection is only for a rig without a paddle signal** (issue #20). With
+  the paddle wired the paddle says when a shot starts and ends, a connected
+  scale makes it a tracked shot, and the mode only decides who stops it. So
+  `core::ShotMode` (NVS `shotmd`) offers Auto / Manual wired and Detect /
+  Manual unwired.
+- The stored mode is read, never rewritten, to fit the rig (`eff_mode()`):
+  Auto without the relay runs as Detect, Detect with it runs as Manual (in
+  both the person still stops the shot), and no scale paired means Manual
+  whatever is stored. The one write: turning Wired paddle ON moves a stored
+  Detect to Auto, with a toast. A Manual the user chose stays.
+- A wired Manual shot runs the same phases from the paddle edges, with no
+  tare, nothing refused and nothing swallowed ([how](#dd-manual)).
 - The detector confirms a candidate after a 5 s sustain with 2 g net gain;
   the 8 s minimum-shot gate applies in every mode ([constants](#constants),
   [first bench pass](#evidence)).
@@ -71,7 +79,7 @@ and the like, with no notifications; nothing in it says a shot is running.
 | Cup pulled (`kPullNegG`) | -5 g |
 | Tolerated blackout / runaway cap | 4 s / 120 s |
 | Minimum shot, all modes (`kMinShotMs`) | 8 s |
-| Unwired minimum gain (`kUnwiredMinShotG`) | 5 g |
+| Minimum gain, Detect and wired Manual (`kMinShotG`) | 5 g |
 | Detect lead-in (user, NVS `leadin`) | 0 to 10 s, default 3 |
 
 <a id="dd-handoff"></a>
@@ -86,15 +94,32 @@ overshoot minus 0.25 s of current flow (`kStopHintLeadS`); the Home pill
 strobes at ~5 Hz for 3 s with one click up front so it registers in
 peripheral vision.
 
+<a id="dd-manual"></a>
+A wired Manual shot takes its baseline from the weight at the flip. People
+also flip first and then place the cup or tare, which Shot detect tolerated
+because its baseline is the flow onset; so the detector still runs in a
+Manual shot, for two things only. Its first confirm replaces the baseline
+when the two differ by 5 g or more (`kManualRebaseG`; the UI drops the
+plotted samples from before the jump), and the stop hint waits for that
+confirm, or a cup landing would read as a finished shot. Its end and abort
+events are ignored: only the paddle ends the shot. A run under 8 s or under
+5 g net is discarded. An ON edge in review dismisses it and starts the next
+shot; one inside the drip tail runs the machine and leaves the finished
+shot's time alone. A scale lost for more than 4 s ends the tracking, and the
+timer runs on to the paddle. With no scale at the flip there is only the
+timer, as before.
+
 ### Evidence
 
+- The wired Manual shot, the mode rules and the discard gates are host-tested
+  (`make test-paddle`); not yet confirmed on a machine.
 - Built 2026-07-21 on the 4.3C; the first test surfaced a hidden shot
   button, scan starvation while the Micra was Connecting, per-pulse beeps
   (dropped for one click), and a stuck warn fill after a flash cancel; all
   fixed the same day. The sustain was set at 5 s (not 2.5) and the 8 s
   minimum-shot gate made universal in that pass (6e6319d).
 - We test unwired on the wired 4.3C by toggling the setting; the
-  pass-through relays the physical paddle in both modes (8f0df4f).
+  pass-through still relays the physical paddle (8f0df4f).
 
 ### Alternatives and dead ends
 
@@ -115,6 +140,7 @@ peripheral vision.
 - 2026-08-09: live handoff at detection, Detect lead-in, no-scale refusal (4110485), v0.6.0.
 - 2026-10-01: no saved scale = Manual (74eef72).
 - 2026-10-17: connected = a weight has arrived, for every scale (95f792f).
+- 2026-12-27: wired rigs lose Detect and gain tracked Manual shots; Wired paddle ON moves Detect to Auto (issue #20). Until then a wired rig could run the detector, and Manual was a timer only.
 
 ### Sources
 

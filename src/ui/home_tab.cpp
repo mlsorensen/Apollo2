@@ -2070,12 +2070,12 @@ void update_home(HomeWidgets& w, const core::MachineSnapshot& state,
     if (!weight_frozen) {
       char wb[16];
       if (scale.connected) {
-        // Unwired shots never tare — show shot grams (net of the detector's
-        // baseline) while one runs/settles, matching the shot plot. Same
+        // Untared shots show shot grams (net of the weight they started at)
+        // while one runs/settles, matching the shot plot. Same
         // predicate as pump_scale_chart's fast writer.
         const float shown =
             scale.weight_g -
-            (core::unwired_net_weight(brew) ? brew.start_weight_g : 0.0f);
+            (core::shows_net_weight(brew) ? brew.start_weight_g : 0.0f);
         std::snprintf(wb, sizeof(wb), "%.1f g", static_cast<double>(shown));
       } else {
         std::snprintf(wb, sizeof(wb), "-- g");
@@ -2877,13 +2877,13 @@ static void shot_reset_growth(HomeWidgets& w) {
   w.shot_caption_s = -1;
 }
 
-void begin_shot_plot(HomeWidgets& w) {
+void begin_shot_plot(HomeWidgets& w, float baseline_g) {
   if (w.flow_canvas == nullptr) return;
   reset_flow_graph(w);
   w.flow_shot_plot = true;
   w.shot_exact_fit = false;  // live plot: back to the snapped windows
   w.unwired_ring = false;    // wired shot takes the arrays (relative stamps)
-  w.shot_baseline_g = 0.0f;  // wired shots tare: raw IS shot grams
+  w.shot_baseline_g = baseline_g;
   w.shot_n = 0;
   w.shot_head = 0;
   w.shot_t0 = lv_tick_get();
@@ -3011,6 +3011,30 @@ void shot_plot_tick(HomeWidgets& w, const core::ScaleSnapshot& scale,
     w.shot_stall_since = 0;
     shot_plot_redraw_full(w, t_disp);
   }
+}
+
+void rebase_shot_plot(HomeWidgets& w, float baseline_g) {
+  if (!w.flow_shot_plot || w.flow_canvas == nullptr) return;
+  // Keep the unbroken run of samples up to now: what lies before the last jump
+  // was weighed without the cup, or before the tare.
+  constexpr float kJumpG = 5.0f;  // kStepAbortG's spirit: not flow at 10 Hz
+  int kept = w.shot_n > 0 ? 1 : 0;
+  while (kept < w.shot_n) {
+    const float d = w.shot_weights[shot_sample_idx(w, w.shot_n - kept)] -
+                    w.shot_weights[shot_sample_idx(w, w.shot_n - kept - 1)];
+    if (d > kJumpG || d < -kJumpG) break;
+    ++kept;
+  }
+  w.shot_n = kept;  // the head stays: the kept samples are the newest
+  const float delta = w.shot_baseline_g - baseline_g;
+  for (int i = 0; i < w.shot_n; ++i) w.shot_weights[shot_sample_idx(w, i)] += delta;
+  w.shot_baseline_g = baseline_g;
+  // Re-fit the Y axis from scratch (the jump had blown it up) and repaint.
+  w.shot_si = 0;
+  w.shot_x_painted = -1;
+  w.flow_ymax = flow_default_max(w.flow_mode);
+  set_flow_ylabels(w);
+  shot_plot_redraw_full(w, shot_display_time(w));
 }
 
 void finish_shot_plot(HomeWidgets& w) {

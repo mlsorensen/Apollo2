@@ -3162,17 +3162,11 @@ void App::shot_button() {
   if (b.phase == core::ShotPhase::kReview) {
     brew_->dismiss_review();  // back to live monitoring; graph resumes next tick
   } else {
-    // Cycle the shot mode: Auto shot -> Shot detect -> Manual -> ... Auto is
-    // only offered where the wired relay exists (elsewhere the snapshot's mode
-    // never reads kAuto, so the cycle is just Detect <-> Manual).
-    const bool auto_ok = b.paddle_hw && b.wired_setting;
-    core::ShotMode next;
-    switch (b.mode) {
-      case core::ShotMode::kAuto:   next = core::ShotMode::kDetect; break;
-      case core::ShotMode::kDetect: next = core::ShotMode::kManual; break;
-      default:  next = auto_ok ? core::ShotMode::kAuto : core::ShotMode::kDetect; break;
-    }
-    brew_->set_shot_mode(next);
+    // Toggle the shot mode: Auto shot <-> Manual with the paddle wired, Shot
+    // detect <-> Manual without (see core::ShotMode for why there is no third).
+    brew_->set_shot_mode(b.mode != core::ShotMode::kManual ? core::ShotMode::kManual
+                         : b.relay                         ? core::ShotMode::kAuto
+                                                           : core::ShotMode::kDetect);
   }
   refresh();  // reflect the new button label/color immediately, not at the next 2 Hz
 }
@@ -3188,7 +3182,14 @@ void App::cycle_paddle_wiring() {
 
 void App::set_wired_paddle(bool on) {
   if (brew_ == nullptr) return;
+  const core::ShotMode was = brew_->snapshot().mode;
   brew_->set_wired_paddle(on);  // cancels any in-flight shot to kIdle
+  // Wiring the paddle moves Shot detect to Auto shot: say so, the next flip
+  // behaves differently.
+  if (on && was == core::ShotMode::kDetect &&
+      brew_->snapshot().mode == core::ShotMode::kAuto)
+    show_toast("Shot mode is now Auto shot: Apollo stops the shot at the target. "
+               "To stop it yourself, switch to Manual on Home.");
   // pump_scale_chart's phase tracking then returns a mid-shot/frozen plot to
   // the live sweep on its next pass; nothing else to clean up here.
   refresh();
@@ -3404,11 +3405,9 @@ void App::pose_unwired_midshot(uint32_t shot_ms) {
 
 namespace {
 // A finished shot's yield and average flow, shared by the review legend and
-// the stored record so the two cannot drift. Wired shots tare at the start
-// (weight_g is already net); unwired shots never tare, so the detector's
-// baseline comes off.
+// the stored record so the two cannot drift.
 float shot_yield_g(const core::BrewSnapshot& b, const core::ScaleSnapshot& s) {
-  return s.weight_g - (b.paddle_wired ? 0.0f : b.start_weight_g);
+  return s.weight_g - core::shot_tare_g(b);
 }
 float shot_avg_gps(float yield_g, uint32_t shot_ms) {
   return shot_ms > 0 ? yield_g / (static_cast<float>(shot_ms) / 1000.0f) : 0.0f;
@@ -3473,12 +3472,20 @@ void App::pump_scale_chart() {
       ui::play_button_press();
       show_breaker_modal();
     }
-    // Unwired stop-early signal: fire the pill flash once per shot, on the
+    // Stop-early signal (no auto-stop): fire the pill flash once per shot, on the
     // controller's latch going high (see BrewSnapshot::stop_hint).
     if (bsnap.stop_hint && !stop_hint_seen_) ui::flash_stop_hint(home_);
     stop_hint_seen_ = bsnap.stop_hint;
     const bool entering_brew =
         bsnap.phase == core::ShotPhase::kBrewing && shot_phase_ != core::ShotPhase::kBrewing;
+    // A wired run that was no shot after all (a flush; the controller cleared
+    // its timer) gives the dose it took back: the coffee is still to be pulled.
+    if (bsnap.paddle_wired && shot_phase_ == core::ShotPhase::kBrewing &&
+        bsnap.phase == core::ShotPhase::kIdle && bsnap.shot_ms == 0 && dose_active()) {
+      dose_.restore({shot_dose_g_, shot_dose_src_});
+      shot_dose_g_ = 0.0f;
+      shot_dose_src_ = core::DoseSource::kNone;
+    }
     // The shot STARTING spends the pending dose: it is in the portafilter in
     // the machine by now. Kept for the record and the review chip.
     if (entering_brew) {
@@ -3496,7 +3503,8 @@ void App::pump_scale_chart() {
       // back to ESPRESSO so the shot (and its plot) is never hidden.
       if (home_.bench_side) ui::show_bench_side(home_, false);
       if (bsnap.paddle_wired) {
-        ui::begin_shot_plot(home_);  // dynamic-X plot owns the canvas for the shot
+        // Dynamic-X plot owns the canvas for the shot.
+        ui::begin_shot_plot(home_, core::shot_tare_g(bsnap));
         // A tare was sent only if the baseline isn't already confirmed (the scale
         // wasn't pre-tared): the old weight samples are then in pre-tare units and
         // must go. Pre-tared shots keep the history -> rate is live from t=0.
@@ -3513,8 +3521,14 @@ void App::pump_scale_chart() {
             home_, unwired_shot_t0_,
             static_cast<uint32_t>(bsnap.detect_lead_in_s) * 1000u,
             bsnap.start_weight_g);
-        last_weight_g_ = -10000.0f;  // force the readout onto the net convention
       }
+      if (core::shot_untared(bsnap))
+        last_weight_g_ = -10000.0f;  // force the readout onto the net convention
+    } else if (bsnap.paddle_wired && bsnap.phase == core::ShotPhase::kBrewing &&
+               home_.flow_shot_plot && home_.shot_baseline_g != core::shot_tare_g(bsnap)) {
+      // A Manual shot whose cup landed (or was tared) after the flip.
+      ui::rebase_shot_plot(home_, core::shot_tare_g(bsnap));
+      last_weight_g_ = -10000.0f;
     } else if (home_.flow_shot_plot && bsnap.phase == core::ShotPhase::kIdle) {
       ui::end_shot_plot(home_);  // review dismissed/timed out -> live sweep
     } else if (bsnap.phase == core::ShotPhase::kReview &&
@@ -3539,18 +3553,17 @@ void App::pump_scale_chart() {
               static_cast<uint32_t>(bsnap.detect_lead_in_s) * 1000u,
               bsnap.start_weight_g);
         }
-        // The frozen weight readout must agree with the repainted plot: unwired
-        // shots never tare, so the raw reading includes the cup — show the shot
-        // grams (net of the detector's baseline) instead. The sentinel forces
-        // the live writer to repaint the raw value on dismiss even if the scale
-        // reading hasn't moved since the freeze.
-        if (home_.scale_weight != nullptr && snap.connected) {
-          char wb[16];
-          std::snprintf(wb, sizeof(wb), "%.1f g",
-                        static_cast<double>(snap.weight_g - bsnap.start_weight_g));
-          lv_label_set_text(home_.scale_weight, wb);
-          last_weight_g_ = -10000.0f;
-        }
+      }
+      // The frozen weight readout must agree with the plot: in an untared shot
+      // the raw reading includes the cup — show the shot grams instead. The
+      // sentinel forces the live writer to repaint the raw value on dismiss
+      // even if the scale reading hasn't moved since the freeze.
+      if (core::shot_untared(bsnap) && home_.scale_weight != nullptr && snap.connected) {
+        char wb[16];
+        std::snprintf(wb, sizeof(wb), "%.1f g",
+                      static_cast<double>(snap.weight_g - bsnap.start_weight_g));
+        lv_label_set_text(home_.scale_weight, wb);
+        last_weight_g_ = -10000.0f;
       }
       // The legend's g/s becomes the shot's average for the review: the same
       // yield-over-shot-time figure capture_shot_record stores.
@@ -3652,12 +3665,12 @@ void App::pump_scale_chart() {
       (snap.weight_g != last_weight_g_ || snap.connected != last_scale_connected_)) {
     last_weight_g_ = snap.weight_g;
     last_scale_connected_ = snap.connected;
-    // Unwired shots never tare — show shot grams (net of the detector's
-    // baseline) while one runs/settles, matching the shot plot. The change
-    // check stays keyed on the RAW reading (net differs by a constant);
-    // convention flips are forced by the sentinel writes at shot start/end.
+    // Untared shots show shot grams (net of the weight they started at) while
+    // one runs/settles, matching the shot plot. The change check stays keyed on
+    // the RAW reading (net differs by a constant); convention flips are forced
+    // by the sentinel writes at shot start/end.
     const float shown =
-        snap.weight_g - (have_brew && core::unwired_net_weight(bsnap)
+        snap.weight_g - (have_brew && core::shows_net_weight(bsnap)
                              ? bsnap.start_weight_g
                              : 0.0f);
     char wb[16];
@@ -4559,16 +4572,15 @@ void App::capture_shot_record(const core::BrewSnapshot& bsnap,
                                        core::ShotRecord::kSampleCap);
   if (r.n_samples < 2) return;  // scale dark the whole shot -> nothing to keep
 
-  // Wired shots tare at start (weight_g is already net); unwired shots never
-  // tare, so subtract the detector's untared baseline — same convention as the
+  // Net of the cup where the shot was not tared: the same convention as the
   // frozen review readout above.
   const float final_g = shot_yield_g(bsnap, snap);
   r.summary.id = 0;  // store-assigned
   r.summary.unix_time = now_unix;
   r.summary.duration_ms = bsnap.shot_ms;
-  // Manual-mode shots have no target to score against; store 0 = untargeted.
-  r.summary.target_g =
-      bsnap.mode == core::ShotMode::kManual ? 0.0f : bsnap.target_weight_g;
+  // Every recorded shot aimed at the target: Auto stopped on it, the others
+  // showed the person when to.
+  r.summary.target_g = bsnap.target_weight_g;
   r.summary.final_g = final_g;
   r.summary.avg_gps = shot_avg_gps(final_g, bsnap.shot_ms);
   r.summary.mode = bsnap.mode;
@@ -5941,18 +5953,18 @@ void App::dose_tick(const core::MachineSnapshot& snap) {
   } else if (bs.phase == core::ShotPhase::kReview) {
     // The settled yield, FROZEN like the graph: the stored record's final
     // weight when a record was captured, else the readout's net weight at
-    // the first review tick (unwired shots never tare: minus the baseline).
+    // the first review tick.
     // Lifting the cup mid-review must not change it.
     if (review_out_g_ <= 0.0f) {
       const core::ScaleSnapshot s = scale_ != nullptr ? scale_->snapshot() : core::ScaleSnapshot{};
-      review_out_g_ = s.weight_g - (bs.paddle_wired ? 0.0f : bs.start_weight_g);
+      review_out_g_ = s.weight_g - core::shot_tare_g(bs);
     }
     ui::set_dose_chip(home_, 3, shot_dose_g_, review_out_g_, is_default);
   } else {
     // Running / settling: the yield and ratio grow live with the net weight
     // (owner: "see the ratio growing"); the placeholder until the first gram.
     const core::ScaleSnapshot s = scale_ != nullptr ? scale_->snapshot() : core::ScaleSnapshot{};
-    const float out = bs.baseline_set ? s.weight_g - (bs.paddle_wired ? 0.0f : bs.start_weight_g)
+    const float out = bs.baseline_set ? s.weight_g - core::shot_tare_g(bs)
                                       : 0.0f;
     if (out >= 1.0f) ui::set_dose_chip(home_, 3, shot_dose_g_, out, is_default);
     else ui::set_dose_chip(home_, 2, shot_dose_g_, 0.0f, is_default);

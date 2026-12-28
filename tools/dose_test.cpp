@@ -586,6 +586,32 @@ int test_default_dose() {
   return 0;
 }
 
+// A flush is not the shot the dose was for: whatever the run took goes back.
+int test_restore_after_flush() {
+  const float c[] = {480.0f};
+  DoseTracker t;
+  t.set_containers(c, 1);
+  uint32_t now = hold(t, 0.0f, 0, 1500);
+  now = hold(t, 498.3f, now, 1500);
+  t.record();
+  SpentDose s = t.take_for_shot();
+  CHECK(!t.has_pending());
+  t.restore(s);
+  CHECK(near(t.pending(), 18.3f) && t.pending_source() == DoseSource::kRecorded);
+  // No dose taken, none set: nothing appears.
+  t.clear();
+  t.restore(t.take_for_shot());
+  CHECK(!t.has_pending());
+  // A staged default is simply staged again; a skipped one stays skipped.
+  t.set_default_dose(18.0f);
+  t.restore(t.take_for_shot());
+  CHECK(t.pending_source() == DoseSource::kDefault);
+  t.clear();
+  t.restore(t.take_for_shot());
+  CHECK(!t.has_pending());
+  return 0;
+}
+
 int test_ratio() {
   CHECK(near(brew_ratio(36.4f, 18.2f), 2.0f));
   CHECK(near(brew_ratio(36.4f, 0.0f), 0.0f));
@@ -598,6 +624,7 @@ int test_ratio() {
 int main() {
   if (test_container_rule() || test_candidate_gate() || test_record_and_spend() ||
       test_walk_away() || test_realistic_sweep() || test_step_rule() || test_staged_dose() || test_default_dose() ||
+      test_restore_after_flush() ||
       test_ratio())
     return 1;
   std::printf("dose_test: all %d checks passed\n", checks);

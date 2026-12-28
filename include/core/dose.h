@@ -156,6 +156,10 @@ class DoseTracker {
   // A shot is starting: hand over what's staged and settle up (the recorded
   // dose is spent; a skipped default is staged again for the shot after).
   SpentDose take_for_shot();
+  // That shot turned out to be a flush (under the shot minimum): put back what
+  // take_for_shot() handed over, a skipped default included. A dose recorded
+  // since wins.
+  void restore(const SpentDose& spent);
 
  private:
   float containers_[kMaxDoseContainers] = {};

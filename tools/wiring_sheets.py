@@ -474,8 +474,8 @@ WARN = "UNPLUG THE MICRA FROM THE WALL before you open it. Match the letters A, 
 PLUG = "Plug in <b>A, B, C, D</b> as drawn."
 FLIP = "<b>Test, Micra still unplugged:</b> with Apollo on, flip the paddle. The shot timer must run."
 CLOSE = "Refit any connectors you pulled off, then the top panel. On Home, pick <b>Auto shot</b>."
-# With a scale saved, Shot detect never runs the timer from the paddle, and both
-# scale modes refuse a flip while the scale is away: a good cable would fail.
+# With a scale saved, Auto shot refuses a flip while the scale is away (and up to
+# v1.6 Shot detect never ran the timer from the paddle): a good cable would fail.
 MANUAL = " Scale already saved? Tap the shot mode on Home to <b>Manual</b> for the tests."
 TEST = ("Meter on continuity, <b>red probe on A, black on B</b>. Touch C and D together: it beeps. "
         "Let go: it stops.")

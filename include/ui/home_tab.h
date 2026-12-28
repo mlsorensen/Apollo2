@@ -301,10 +301,10 @@ struct HomeWidgets {
   uint32_t shot_seq_seen = 0;           // event-locked sampling (snapshot.seq)
   uint32_t shot_stall_since = 0;        // frontier watchdog (0 = advancing)
   // Baseline subtracted from every stored weight sample while the live shot
-  // plot runs: 0 for wired shots (tared at start — raw IS shot grams); the
-  // detector's start_weight_g for an unwired mid-shot entry, where the ring
-  // was rebased to shot grams and later appends must match. Set by
-  // begin_shot_plot (0) and enter_shot_plot_live.
+  // plot runs: 0 for Auto shots (tared at start — raw IS shot grams); the
+  // shot's start_weight_g for a wired Manual shot and for an unwired mid-shot
+  // entry, where the ring was rebased to shot grams and later appends must
+  // match. Set by begin_shot_plot, enter_shot_plot_live and rebase_shot_plot.
   float shot_baseline_g = 0.0f;
   // EMA of the interval between STORED shot samples (>= kShotSampleMs by the
   // storage cap; includes BLE burst effects). Sizes the edge-animation lag so
@@ -450,7 +450,11 @@ void reset_flow_history(HomeWidgets& w);
 
 // Enter/leave the shot plot (dynamic X — see the kShot* fields). begin clears
 // the plot and starts collecting; end returns the canvas to the live sweep.
-void begin_shot_plot(HomeWidgets& w);
+void begin_shot_plot(HomeWidgets& w, float baseline_g = 0.0f);
+// The running shot's baseline moved (a cup was placed or the scale tared after
+// the flip of a Manual shot): put the stored samples on the new one, drop those
+// from before the jump, and repaint.
+void rebase_shot_plot(HomeWidgets& w, float baseline_g);
 void end_shot_plot(HomeWidgets& w);
 
 // Advance the shot plot: sample the scale, grow the X window, redraw. Called

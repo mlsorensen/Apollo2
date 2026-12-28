@@ -183,9 +183,9 @@ locked out if your network changes.
 
 - **Home** shows the machine (and scale, if paired). The large action button is
   Standby / Turn On when connected, and becomes a **Connect** button when the
-  machine is disconnected. With a scale, the pill under the shot timer cycles
-  the shot mode — **Auto shot** (wired paddle boards) / **Shot detect** /
-  **Manual** — and becomes **Reset** while a finished shot is up for review.
+  machine is disconnected. With a scale, the pill under the shot timer switches
+  the shot mode — **Auto shot** / **Manual** with a wired paddle, **Shot
+  detect** / **Manual** without — and becomes **Reset** while a finished shot is up for review.
 - **Settings** groups everything under Micra, Scale, and Device (brightness,
   clock, units, theme, Wi‑Fi).
 - **Stats** shows brew/boiler temperature history, the shot **History** log

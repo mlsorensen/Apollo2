@@ -39,7 +39,7 @@ Home
 │  ├─ [Power]  Standby / Turn On / Connect
 │  └─ [Flush]  quick group rinse                *(wired-paddle boards)*
 ├─ SCALE card — status · WEIGHT (+ target) · TIMER   *(espresso scale paired)*
-│  ├─ [shot-mode pill]  Auto shot → Shot detect → Manual  (Reset in review)
+│  ├─ [shot-mode pill]  Auto shot ⇄ Manual (wired) · Shot detect ⇄ Manual (unwired)  (Reset in review)
 │  ├─ [Connect/Disconnect] · [Tare]
 │  └─ [ESPRESSO | BENCH]  swaps in the BENCH card   *(bench scale paired,
 │                         "In the scale card")*
@@ -166,10 +166,13 @@ Without a scale, the MICRA card fills the screen as a single hero:
 - ③ **TARGET** — the brew‑by‑weight stop target in grams (**−/+** on larger
   screens; also under **Settings → Scale → Shot settings → Target**).
 - ④ **TIMER** — the shot timer. Runs from the ESP's own clock whenever the
-  firmware is the shot authority (Auto shot or Shot detect, and every wired
-  shot); in Manual mode without a wire it falls back to the scale's built‑in
+  firmware is the shot authority (every wired shot, and Shot detect); in
+  Manual mode without a wire it falls back to the scale's built‑in
   timer.
-- ⑤ **Shot mode pill** (under the timer) — tap to cycle the shot mode:
+- ⑤ **Shot mode pill** (under the timer) — tap to switch the shot mode. With a
+  wired paddle the paddle says when a shot starts, and you choose who stops
+  it: **Auto shot** or **Manual**. Without one the choice is **Shot detect** or
+  **Manual**.
   - **Auto shot** *(only with a wired paddle — see below)*: flipping the
     Micra's paddle starts the shot (auto‑tare, timer, graph), and the firmware
     opens the paddle circuit by itself when the weight reaches
@@ -179,8 +182,9 @@ Without a scale, the MICRA card fills the screen as a single hero:
     As a backstop, an Auto shot that has not reached its target after
     60 seconds is ended anyway (the machine stops brewing by itself before
     then); it goes to review like any other shot.
-  - **Shot detect** *(needs a paired scale — with none paired the firmware
-    runs in Manual mode whatever was last chosen, and the pill isn't shown)*:
+  - **Shot detect** *(only without a wired paddle, and needs a paired scale —
+    with none paired the firmware runs in Manual mode whatever was last chosen,
+    and the pill isn't shown)*:
     no wiring needed — the shot is detected from the weight
     stream alone (start when flow sustains, stop when flow ceases). There is
     no auto‑stop; instead the pill flashes **Stop** when the shot reaches the
@@ -189,8 +193,13 @@ Without a scale, the MICRA card fills the screen as a single hero:
     moment it does, the timer, weight and graph snap to the full shot —
     back‑dated to the estimated start, including the **Detect lead‑in**
     (see **Settings → Scale → Shot settings**).
-  - **Manual**: nothing armed. A wired board still relays the paddle and times
-    the shot; otherwise the scale's own timer is shown.
+  - **Manual**: you stop the shot. With a wired paddle and the scale connected
+    it is a full shot — timer, weight and graph start at the flip, the pill
+    flashes **Stop** as you near the target, and it goes to review and History
+    when you flip the paddle back. The scale is not tared: the weight counts
+    from what was on it, so a cup placed or tared after the flip is fine. With
+    the scale away a wired paddle still runs the timer. Without a wire nothing
+    is armed and the scale's own timer is shown.
   - While a finished shot is frozen for review the pill reads **Reset** —
     tap it to dismiss the review and return to live monitoring.
   - The pill is disabled while a shot is running or settling.
@@ -335,19 +344,21 @@ Plots the live flow rate (or weight) from the scale.
 ### Shot lifecycle notes (all modes)
 
 - A run shorter than **8 seconds** never becomes a "shot" — it's treated as a
-  flush/rinse and discarded silently. Shot detect additionally requires a few
-  grams of net gain.
-- **Auto shot and Shot detect refuse to start without the scale.** Flipping
+  flush/rinse and discarded silently, and a dose you had recorded stays for
+  the real shot. Shot detect and Manual additionally require a few grams of
+  net gain.
+- **Auto shot and Shot detect refuse to start without the scale; Manual never does.** Flipping
   the paddle while the scale isn't connected leaves the machine off and pops a
   message — connect the scale (or wake it) or switch to **Manual** mode. This
   catches the "flipped the paddle, then noticed the scale was never set up"
   shot. Waking a standby machine with a paddle flip still works (no water
   moves), and deliberate untracked runs remain available via Manual mode or
   the **Flush** button.
-- On wired boards, flipping the paddle ON **while a review is frozen** is
+- In Auto shot, flipping the paddle ON **while a review is frozen** is
   swallowed (the machine does not start) and the **Reset** pill flashes —
   dismiss the review first, then start the next shot. This prevents an
-  expected auto shot from silently running as a manual one.
+  expected auto shot from silently running as a manual one. In Manual the flip
+  ends the review and starts the next shot.
 - On wired boards, a paddle **left on for 5 minutes** brings up a banner and
   a chime that repeat every minute until it is flipped back or silenced — see
   **Paddle reminder** under [Settings → Micra → Controls](#controls).
@@ -387,11 +398,12 @@ Plots the live flow rate (or weight) from the scale.
 
 - ① **Wired paddle** *(paddle‑capable boards; default off)* — tell the firmware
   the paddle harness is physically wired. This enables the **Auto shot** mode
-  and the auto‑flush. Off, the board behaves like an unwired one (Shot detect
-  / Manual only) — the paddle still runs the machine, but without the shot
-  timer, Auto shot or cleaning, so the first paddle flip the firmware sees
-  with this off pops a one‑time reminder pointing here. Flipping it mid‑shot
-  cancels the shot.
+  and the auto‑flush, and if the shot mode was Shot detect it moves to Auto
+  shot (a message says so; a Manual you chose stays). Off, the board behaves
+  like an unwired one (Shot detect / Manual only) — the paddle still runs the
+  machine, but without the shot timer, Auto shot or cleaning, so the first
+  paddle flip the firmware sees with this off pops a one‑time reminder pointing
+  here. Flipping it mid‑shot cancels the shot.
 - ② **Paddle wiring** *(P4 boards; Auto / Apollo Link / Opto cable, default
   Auto)* — which of the board's two paddle pin sets your cable uses: the
   corner pins (GND · 52 · 51) for the opto cable, or the pins at the 5 V
@@ -633,7 +645,7 @@ which is a weight readout with its own Tare (see the BENCH card above).
 - ① **Target** — brew‑by‑weight stop target, 5–120 g. Also editable from Home on
   larger screens. Beside it, **Learned drip 2.6 g** is what the auto‑stop
   subtracts from the target to allow for the drips that land after the cut
-  (the stop hint's own figure in Shot detect mode). Apollo learns it from
+  (in Shot detect and Manual, what the **Stop** flash allows for). Apollo learns it from
   each auto‑stopped shot, half the error at a time, so after a change of
   beans or grind that moves the drip tail a few shots land short or long
   while it catches up. **Reset** (with a confirm) puts it back to 2.0 g and
@@ -1209,13 +1221,14 @@ sections, and the one you pick stays until the next restart.
 
 | | Auto shot | Shot detect | Manual |
 |---|---|---|---|
-| Needs paddle wiring | **Yes** | No | No |
+| Paddle wiring | **Needs it** | Only without it | Either |
 | Shot start | Paddle flip | Detected from weight (back‑dated by **Detect lead‑in**) | Paddle flip (wired) / — |
-| Shot stop | **Automatic** at target − learned overshoot | You flip the paddle (pill flashes **Stop** at the right moment) | You flip the paddle |
-| Auto‑tare at start | Yes | No (delta‑based) | No |
-| Overshoot learning | Yes | No | No |
-| Review graph + frozen weight | Yes | Yes | No |
-| Auto flush eligible | Yes | Yes (wired boards) | No |
+| Shot stop | **Automatic** at target − learned overshoot | You flip the paddle (pill flashes **Stop** at the right moment) | You flip the paddle (wired, scale connected: pill flashes **Stop**) |
+| Auto‑tare at start | Yes | No (delta‑based) | No (delta‑based) |
+| Overshoot learning | Yes | For the **Stop** flash | For the **Stop** flash |
+| Without the scale connected | Refuses to start | Refuses to start (boards with a paddle harness) | Runs; timer only |
+| Review graph + frozen weight | Yes | Yes | Wired, scale connected |
+| Auto flush eligible | Yes | No | Wired, scale connected |
 
 Wiring the paddle harness — parts, photos of the Micra's paddle loom, and
 per‑board terminals — is covered in the [wiring guide](docs/WIRING.md), as

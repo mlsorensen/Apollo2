@@ -1,4 +1,5 @@
-// Host check for the BrewController's paddle breaker — plain asserts.
+// Host check for the BrewController's paddle paths — plain asserts: the paddle
+// breaker, the Auto shot baseline, and the wired shot modes (issue #20).
 //   make test-paddle
 // Builds with g++ against src/core/brew_controller.cpp + shot_detector.cpp
 // (the core headers are LVGL/Arduino-free by rule). The scenarios replay what
@@ -108,6 +109,19 @@ struct Rig {
       bc.poll(t);
     }
   }
+  // Espresso landing: `from` rising at `gps` for `ms`, 10 fresh readings a second.
+  float pour(float from, float gps, uint32_t ms) {
+    const uint32_t t0 = t;
+    for (uint32_t end = t + ms; t < end; t += 25) {
+      if (t % 100 == 0) {
+        scale.weight = from + gps * static_cast<float>(t - t0) / 1000.0f;
+        ++scale.seq;
+      }
+      bc.poll(t);
+    }
+    return scale.weight;
+  }
+  ShotPhase phase() const { return bc.snapshot().phase; }
   void set(bool level, uint32_t hold_ms) {
     pad.level = level;
     run(hold_ms);
@@ -502,9 +516,187 @@ void test_auto_baseline_and_limit() {
   std::printf("auto shot: late, lost and stepped tares, glitches, the 60 s limit\n");
 }
 
+// Which mode runs: detection exists only without the wire, Auto only with it.
+void test_mode_follows_wiring() {
+  std::printf("shot mode follows the wiring\n");
+  {
+    Rig r(ShotMode::kDetect);  // a unit wired before v1.7 and left on Shot detect
+    int wrote = -1;
+    r.bc.set_shot_mode_persister([&](int m) { wrote = m; });
+    CHECK(r.bc.snapshot().mode == ShotMode::kManual);
+    CHECK(r.bc.snapshot().paddle_wired);
+    CHECK(wrote == -1);  // read differently, never rewritten
+    r.bc.set_wired_paddle(false);
+    CHECK(r.bc.snapshot().mode == ShotMode::kDetect);
+    CHECK(wrote == -1);
+    r.bc.set_wired_paddle(true);  // the flip itself is what moves it
+    CHECK(r.bc.snapshot().mode == ShotMode::kAuto);
+    CHECK(wrote == static_cast<int>(ShotMode::kAuto));
+    r.bc.set_wired_paddle(false);
+    CHECK(r.bc.snapshot().mode == ShotMode::kDetect);
+  }
+  {
+    Rig r(ShotMode::kManual);  // chosen by the user: stays
+    r.bc.set_wired_paddle(false);
+    r.bc.set_wired_paddle(true);
+    CHECK(r.bc.snapshot().mode == ShotMode::kManual);
+  }
+  {
+    // No scale saved: Manual, and the paddle still runs the timer.
+    Rig r(ShotMode::kAuto);
+    r.scale.connected = false;
+    r.bc.set_scale_known_provider([] { return false; });
+    CHECK(r.bc.snapshot().mode == ShotMode::kManual);
+    r.set(true, 3000);
+    CHECK(r.pad.driven && r.phase() == ShotPhase::kIdle);
+    CHECK(r.bc.snapshot().shot_ms > 2500);
+  }
+}
+
+void test_manual_shot() {
+  std::printf("wired Manual: tracked with the scale, a timer without it\n");
+  {
+    // Cup on, not tared, 8 s of preinfusion, then flow. Never stopped by us.
+    Rig r;
+    r.scale.weight = 200.0f;
+    r.set(true, 100);
+    CHECK(r.pad.driven && r.phase() == ShotPhase::kBrewing);
+    CHECK(r.scale.tares == 0);
+    CHECK(r.bc.snapshot().start_weight_g == 200.0f);
+    r.feed(200.0f, 7900);
+    r.pour(200.0f, 2.0f, 15000);  // 30 g
+    CHECK(!r.bc.snapshot().stop_hint);
+    r.pour(230.0f, 2.0f, 3000);   // 36 g: past target - 2 g - reaction
+    CHECK(r.bc.snapshot().stop_hint);
+    CHECK(r.pad.driven);          // only the person stops it
+    CHECK(shows_net_weight(r.bc.snapshot()));
+    r.pad.level = false;
+    r.feed(237.0f, 500);
+    CHECK(!r.pad.driven && r.phase() == ShotPhase::kSettling);
+    CHECK(!r.bc.snapshot().stop_hint);
+    const uint32_t ms = r.bc.snapshot().shot_ms;
+    CHECK(ms > 25500 && ms < 26500);  // flip to flip
+    r.feed(238.0f, 3500);
+    CHECK(r.phase() == ShotPhase::kReview);
+    CHECK(r.bc.snapshot().hint_overshoot_g > 2.0f);  // 38 g against 36: it taught
+    CHECK(r.bc.snapshot().overshoot_g == 2.0f);      // the relay's own did not
+    // A flip during the review starts the next shot at once.
+    const uint32_t rejects = r.bc.snapshot().review_reject_seq;
+    r.pad.level = true;
+    r.feed(238.0f, 500);
+    CHECK(r.pad.driven && r.phase() == ShotPhase::kBrewing);
+    CHECK(r.bc.snapshot().review_reject_seq == rejects);
+    CHECK(r.bc.snapshot().start_weight_g == 238.0f);
+    CHECK(r.bc.snapshot().shot_ms < 600);
+  }
+  {
+    // Flip first, then the cup, then the tare: the shot counts from the drops.
+    Rig r;
+    r.set(true, 1000);
+    r.feed(120.0f, 100);
+    r.feed(200.0f, 2900);
+    CHECK(!r.bc.snapshot().stop_hint);  // a cup is not a finished shot
+    r.feed(0.0f, 3000);
+    r.pour(0.0f, 2.0f, 10000);
+    const float base = r.bc.snapshot().start_weight_g;
+    CHECK(base > -1.0f && base < 1.0f);
+    CHECK(!r.bc.snapshot().stop_hint);
+    // A pause in the flow and its return never move the baseline again.
+    r.feed(20.0f, 4000);
+    r.pour(20.0f, 2.0f, 7500);
+    CHECK(r.bc.snapshot().start_weight_g == base);
+    CHECK(r.phase() == ShotPhase::kBrewing);
+    CHECK(r.bc.snapshot().stop_hint);
+  }
+  {
+    // The same without a tare: the cup is the baseline.
+    Rig r;
+    r.set(true, 1000);
+    r.feed(200.0f, 5000);
+    r.pour(200.0f, 2.0f, 10000);
+    CHECK(r.bc.snapshot().start_weight_g > 199.0f && r.bc.snapshot().start_weight_g < 201.0f);
+    CHECK(!r.bc.snapshot().stop_hint);
+  }
+  {
+    // A short rinse, and a long one that puts no weight on the scale.
+    Rig r;
+    r.set(true, 3000);
+    r.set(false, 500);
+    CHECK(r.phase() == ShotPhase::kIdle && r.bc.snapshot().shot_ms == 0);
+    r.pad.level = true;
+    r.feed(1.0f, 15000);
+    CHECK(r.phase() == ShotPhase::kBrewing);
+    r.pad.level = false;
+    r.feed(1.0f, 500);
+    CHECK(r.phase() == ShotPhase::kIdle && r.bc.snapshot().shot_ms == 0);
+  }
+  {
+    // Scale away: never refused, timed, no phases, the time holds after.
+    Rig r;
+    r.scale.connected = false;
+    r.set(true, 20000);
+    CHECK(r.pad.driven && r.phase() == ShotPhase::kIdle);
+    CHECK(r.bc.snapshot().scale_refuse_seq == 0);
+    r.set(false, 1000);
+    CHECK(!r.pad.driven);
+    CHECK(r.bc.snapshot().shot_ms > 19000 && r.bc.snapshot().shot_ms < 21000);
+  }
+  {
+    // Scale lost mid-shot: a blip is ridden out, a real loss leaves the timer.
+    Rig r;
+    r.set(true, 5000);
+    r.scale.connected = false;
+    r.run(2000);
+    CHECK(r.phase() == ShotPhase::kBrewing);
+    r.scale.connected = true;
+    r.run(1000);
+    r.scale.connected = false;
+    r.run(5000);
+    CHECK(r.pad.driven && r.phase() == ShotPhase::kIdle);
+    const uint32_t ms = r.bc.snapshot().shot_ms;
+    r.run(3000);
+    CHECK(r.bc.snapshot().shot_ms == ms + 3000);
+    r.set(false, 500);
+    CHECK(!r.pad.driven);
+  }
+  {
+    // A flip inside the drip tail runs the machine; the finished shot's time
+    // and review are left alone.
+    Rig r;
+    r.set(true, 100);
+    r.pour(0.0f, 2.0f, 15000);
+    r.pad.level = false;
+    r.feed(30.0f, 200);
+    CHECK(r.phase() == ShotPhase::kSettling);
+    const uint32_t ms = r.bc.snapshot().shot_ms;
+    r.pad.level = true;
+    r.feed(30.0f, 4000);
+    CHECK(r.pad.driven && r.phase() == ShotPhase::kReview);
+    CHECK(r.bc.snapshot().shot_ms == ms);
+    r.set(false, 200);
+    CHECK(!r.pad.driven && r.phase() == ShotPhase::kReview);
+  }
+  {
+    // The auto-flush follows a tracked Manual shot once the cup comes off.
+    Rig r(ShotMode::kManual, 3);
+    r.scale.weight = 200.0f;
+    r.set(true, 100);
+    r.pour(200.0f, 2.0f, 15000);
+    r.pad.level = false;
+    r.feed(230.0f, 4500);
+    CHECK(r.phase() == ShotPhase::kReview);
+    r.feed(0.0f, 3500);
+    CHECK(r.pad.driven && r.bc.snapshot().flush_running);
+    r.feed(0.0f, 3500);
+    CHECK(!r.pad.driven);
+  }
+}
+
 }  // namespace
 
 int main() {
+  test_mode_follows_wiring();
+  test_manual_shot();
   test_auto_baseline_and_limit();
   test_chatter_trips();
   test_backflush_never_trips();

@@ -95,18 +95,23 @@ class BrewController : public IBrewController {
   // The wired relay exists and the user says the harness is in use. Gates the
   // pass-through drive line, the auto-flush, and offering kAuto at all.
   bool relay() const { return paddle_.available() && wired_paddle_; }
-  // Effective mode: a persisted kAuto without the relay degrades to kDetect
-  // (the closest armed intent) — snapshot() reports the same, so the UI and
-  // the state machine can never disagree about what's armed.
+  // Effective mode: kAuto exists only with the relay and kDetect only without
+  // it (with the paddle wired there is nothing to detect). A persisted kAuto
+  // without the relay degrades to kDetect, a persisted kDetect with it to
+  // kManual: in both the person still stops the shot. The stored value is
+  // untouched (NVS keeps its meaning for a rollback). snapshot() reports the
+  // same, so the UI and the state machine can never disagree about what's armed.
   ShotMode eff_mode() const {
     if (!scale_known()) return ShotMode::kManual;
-    return (mode_ == ShotMode::kAuto && !relay()) ? ShotMode::kDetect : mode_;
+    if (relay()) return mode_ == ShotMode::kDetect ? ShotMode::kManual : mode_;
+    return mode_ == ShotMode::kAuto ? ShotMode::kDetect : mode_;
   }
   bool scale_known() const { return !scale_known_ || scale_known_(); }
-  // Paddle edges are the shot-phase source (kAuto's automation or kManual's
-  // relay+timer). kDetect always runs the detector path, relay or not.
-  bool wired() const { return relay() && eff_mode() != ShotMode::kDetect; }
-  void poll_wired(uint32_t now_ms);    // paddle relay + weight automation
+  void poll_wired(uint32_t now_ms);    // paddle edges -> shot phases (kAuto, kManual)
+  void poll_manual_shot(uint32_t now_ms);  // a tracked kManual shot while it runs
+  void discard_run();                  // not a shot after all: kIdle, timer cleared
+  // The "stop now" hint of a shot the person stops (kManual wired, kDetect).
+  void poll_stop_hint(const ScaleSnapshot& s);
   void poll_unwired(uint32_t now_ms);  // detector-driven phases (+ pass-through relay)
   void poll_flush(uint32_t now_ms);    // post-shot auto-flush (cup-off -> run the group)
   void cancel_flush();                 // any flush state -> idle, line opened if it was running
@@ -148,7 +153,8 @@ class BrewController : public IBrewController {
   IPaddle& paddle_;
   IScale& scale_;
   ShotTimer timer_;
-  ShotDetector detector_;  // unwired mode's start/stop source
+  ShotDetector detector_;  // unwired mode's start/stop source; in a wired
+                           // Manual shot only the flow rate and the baseline
   std::function<bool()> standby_;  // machine known-in-standby (see setter)
   std::function<bool()> scale_known_;  // a scale is paired (see setter)
   std::function<void(float)> persist_target_;
@@ -167,8 +173,10 @@ class BrewController : public IBrewController {
   bool wired_paddle_ = false;  // user setting; effective only with paddle hardware
                                // (default OFF — a fresh device must not relay the
                                // line until the user says the harness is wired)
-  bool stop_hint_ = false;    // unwired: manual-stop point reached (see BrewSnapshot)
+  bool stop_hint_ = false;    // manual-stop point reached (see BrewSnapshot)
   uint8_t stop_hint_over_ = 0;   // consecutive scale updates past the hint threshold
+  bool flow_seen_ = false;       // wired Manual: the detector has confirmed THIS
+                                 // shot's flow (baseline final, hint allowed)
   uint32_t stop_hint_seq_ = 0;   // last scale update judged (one vote per notify)
   bool paddle_on_ = false;    // last ACCEPTED level (edge detection)
   bool sensed_once_ = false;  // no edge until the first stable read (boot safety)
@@ -314,10 +322,14 @@ class BrewController : public IBrewController {
   // reaches settle/review — it's a flush/rinse, not a shot, whether it came
   // from a manual paddle cut, the auto-stop, or the detector.
   static constexpr uint32_t kMinShotMs = 8000;
-  // Unwired-only extra gate: a detected "shot" that gained less than this is
-  // a splash/bump, not espresso.
-  static constexpr float kUnwiredMinShotG = 5.0f;
-  // Stop-early hint (unwired): fire the "flip the paddle now" signal this much
+  // Extra gate where the person stops the shot (kDetect, wired kManual): a run
+  // that gained less than this is a splash, a bump or a flush, not espresso.
+  static constexpr float kMinShotG = 5.0f;
+  // Wired Manual: the detector's flow-onset baseline replaces the weight at the
+  // flip when they differ by this much — a cup was placed, or the scale was
+  // tared, between the flip and the first drops.
+  static constexpr float kManualRebaseG = 5.0f;
+  // Stop-early hint (person-stopped shots): fire the "flip the paddle now" signal this much
   // BEFORE the auto-stop point, in grams of current flow — the user's reaction
   // time stands in for the relay's instant cut.
   static constexpr float kStopHintLeadS = 0.25f;

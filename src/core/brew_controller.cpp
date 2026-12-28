@@ -25,7 +25,7 @@ void BrewController::poll(uint32_t now_ms) {
     if (clean_ != CleanMode::kOff) return;
   }
 
-  if (wired()) {
+  if (relay()) {
     poll_wired(now_ms);
   } else {
     poll_unwired(now_ms);
@@ -43,8 +43,9 @@ void BrewController::poll(uint32_t now_ms) {
       // chose says nothing about drip lag, so a bare manual paddle cut is
       // ignored in both modes.
       //   - auto_stopped_: the relay cut it. Teaches overshoot_g_.
-      //   - hint_fired_:   unwired, and we had told the user to stop before it
-      //                    ended, so the stop was target-driven. Teaches
+      //   - hint_fired_:   no auto-stop (kDetect, wired kManual), and we had
+      //                    told the user to stop before it ended, so the stop
+      //                    was target-driven. Teaches
       //                    hint_overshoot_g_ — a different number, see the
       //                    field comment.
       if (baseline_set_) {
@@ -63,7 +64,7 @@ void BrewController::poll(uint32_t now_ms) {
       review_until_ms_ = now_ms + static_cast<uint32_t>(review_hold_s_) * 1000u;
       // Arm the auto-flush on a real shot's freeze: the settled weight is the
       // reference the cup-off drop is judged against. Any mode with the relay
-      // qualifies — a detect-mode shot on a wired rig still has the drive line.
+      // qualifies.
       if (flush_s_ > 0 && relay()) {
         flush_state_ = FlushState::kArmed;
         flush_ref_g_ = s.weight_g;
@@ -345,6 +346,9 @@ void BrewController::poll_wired(uint32_t now_ms) {
     const int edge = sense_paddle_edge(now_ms);
     if (edge >= 0) {
       const bool on = edge == 1;
+      const bool manual = eff_mode() == ShotMode::kManual;
+      // Manual never holds a flip back: a frozen review is simply over.
+      if (on && manual && phase_ == ShotPhase::kReview) phase_ = ShotPhase::kIdle;
       if (on && phase_ == ShotPhase::kReview) {
         // Swallow the ON edge while the frozen review is up: the user almost
         // certainly expects the NEXT (auto) shot, but automation only re-arms
@@ -371,10 +375,34 @@ void BrewController::poll_wired(uint32_t now_ms) {
         // Manual mode. The matching OFF edge below is a harmless no-op.
         ++scale_refuse_seq_;
         logf("Brew: shot refused (Auto shot needs the scale connected)\n");
+      } else if (on && manual && phase_ == ShotPhase::kSettling) {
+        // Back on within the drip tail of a tracked Manual shot: run the
+        // machine, but leave the finished shot's time and weight to its review.
+        set_drive(true);
       } else if (on) {
         set_drive(true);
         timer_.start(now_ms);  // ESP times every shot, automated or not
         logf("Brew: shot timer started\n");
+        if (manual && phase_ == ShotPhase::kIdle) {
+          // A connected scale makes it a tracked shot; without one the timer
+          // is all there is. No tare: the shot is measured from the weight now.
+          const ScaleSnapshot s0 = scale_.snapshot();
+          if (s0.connected) {
+            phase_ = ShotPhase::kBrewing;
+            auto_stopped_ = false;
+            blind_since_ms_ = 0;
+            rebased_ = false;
+            flow_seen_ = false;
+            stop_hint_ = false;
+            hint_fired_ = false;  // per-shot: only THIS shot's hint may teach
+            stop_hint_over_ = 0;
+            stop_hint_seq_ = s0.seq;
+            start_g_ = s0.weight_g;
+            baseline_set_ = true;
+            logf("Brew: manual shot tracked (baseline %.1f g)\n",
+                 static_cast<double>(start_g_));
+          }
+        }
         if (phase_ == ShotPhase::kIdle && eff_mode() == ShotMode::kAuto) {
           const ScaleSnapshot s0 = scale_.snapshot();
           if (s0.connected) {
@@ -407,10 +435,26 @@ void BrewController::poll_wired(uint32_t now_ms) {
       } else {
         set_drive(false);
         timer_.stop(now_ms);
-        if (phase_ == ShotPhase::kBrewing) end_shot(now_ms, now_ms);  // manual cut -> settle
+        if (phase_ == ShotPhase::kBrewing) {  // manual cut -> settle
+          const ScaleSnapshot s = scale_.snapshot();
+          if (manual && s.connected && s.weight_g - start_g_ < kMinShotG) {
+            logf("Brew: manual run under %.0f g -> discarded (flush?)\n",
+                 static_cast<double>(kMinShotG));
+            discard_run();
+          } else {
+            end_shot(now_ms, now_ms);
+          }
+        }
       }
     }
   }
+
+  // --- Tracked Manual shot: the person stops it.
+  if (phase_ == ShotPhase::kBrewing && eff_mode() == ShotMode::kManual) {
+    poll_manual_shot(now_ms);
+    return;
+  }
+  detector_.reset();  // nothing to watch: Auto's math runs on the raw weight
 
   // --- Automated shot: baseline then stop-at-target.
   // Time limit first, whatever the scale says: the machine ends a brew on its
@@ -503,9 +547,49 @@ void BrewController::poll_wired(uint32_t now_ms) {
   }
 }
 
+// A wired Manual shot with the scale connected. The paddle says when it starts
+// and ends; the weight stream only tells the person when to stop.
+void BrewController::poll_manual_shot(uint32_t now_ms) {
+  const ScaleSnapshot s = scale_.snapshot();
+  // The detector does not decide anything about the shot's life here (its end
+  // and abort events are ignored). It supplies the flow rate the hint leads by
+  // and, once, the baseline at flow onset.
+  const ShotDetector::Status st = detector_.poll(now_ms, s.weight_g, s.connected);
+  if (!s.connected) {
+    // Same grace as Auto shot for a radio blip. After it the shot is no longer
+    // tracked, but the person is still timing it: the timer runs on until the
+    // paddle goes off.
+    if (blind_since_ms_ == 0) {
+      blind_since_ms_ = now_ms;
+    } else if (reached(now_ms, blind_since_ms_ + kBlindGraceMs)) {
+      logf("Brew: manual shot lost the scale -> timer only\n");
+      phase_ = ShotPhase::kIdle;
+      stop_hint_ = false;
+      hint_fired_ = false;
+      blind_since_ms_ = 0;
+    }
+    return;
+  }
+  blind_since_ms_ = 0;
+  if (!flow_seen_ && st.event == ShotDetector::Event::kStarted) {
+    flow_seen_ = true;
+    const float d = st.start_weight_g - start_g_;
+    if (d >= kManualRebaseG || d <= -kManualRebaseG) {
+      // People flip first, then put the cup down or tare: the preinfusion
+      // leaves time for it. Everything before the first drops is not espresso.
+      logf("Brew: cup or tare after the flip -> baseline %.1f g (was %.1f g)\n",
+           static_cast<double>(st.start_weight_g), static_cast<double>(start_g_));
+      start_g_ = st.start_weight_g;
+    }
+  }
+  // Not before the flow is confirmed: a cup landing on the scale would read as
+  // a shot far over its target.
+  if (flow_seen_) poll_stop_hint(s);
+}
+
 void BrewController::poll_unwired(uint32_t now_ms) {
-  // Pass-through relay (paddle hardware present; kDetect mode, or the "Wired
-  // paddle" setting off): keep sensing and driving the line so the physical
+  // Pass-through relay (paddle hardware present, the "Wired paddle" setting
+  // off): keep sensing and driving the line so the physical
   // paddle still runs the machine; only the SHOT PHASES come from the
   // detector instead of the edges. No timer, no tare, no auto-stop from
   // edges. An ON edge during review dismisses it (the machine must not be
@@ -584,13 +668,39 @@ void BrewController::poll_unwired(uint32_t now_ms) {
   }
 
   // --- kBrewing: stop-early hint + end detection.
-  // Stop-early hint: no drive line to cut, so when the auto-stop math says
-  // "now" — target minus overshoot, led by the user's reaction time in grams
-  // of current flow — latch the flag; the UI turns it into the flashing
-  // "flip the paddle" signal. Latched so one shot signals exactly once. The
-  // threshold must hold for two CONSECUTIVE scale updates before latching —
-  // one glitched notify (or a cup nudge) would otherwise both fire the signal
-  // early and burn the shot's only chance at it.
+  poll_stop_hint(s);
+  if (st.event == ShotDetector::Event::kEnded) {
+    timer_.stop(st.end_ms);  // the shot ended when flow ceased, not at confirm
+    const float net = st.end_weight_g - start_g_;
+    if (net >= kMinShotG) {
+      logf("Brew: unwired shot ended (%.1fs, %.1fg)\n",
+           static_cast<double>(timer_.elapsed_ms(now_ms)) / 1000.0,
+           static_cast<double>(net));
+      // Settle is timed from st.end_ms, when flow actually ceased — the
+      // detector only confirms it ~kEndSustainMs later, and that wait has
+      // already done part of the settling for us.
+      end_shot(now_ms, st.end_ms);  // duration gate (kMinShotMs) applies in there
+    } else {
+      // A splash/bump, not espresso. Silent idle; the timer resets (not
+      // stops) so the display doesn't advertise the discarded detection's
+      // duration as a real shot time.
+      logf("Brew: unwired detection under %.1fg -> discarded\n",
+           static_cast<double>(net));
+      discard_run();
+    }
+  } else if (st.event == ShotDetector::Event::kAborted) {
+    discard_run();  // blackout/runaway — nothing honest to review
+  }
+}
+
+// Stop-early hint: nobody cuts the line for this shot, so when the auto-stop
+// math says "now" — target minus overshoot, led by the user's reaction time in
+// grams of current flow — latch the flag; the UI turns it into the flashing
+// "flip the paddle" signal. Latched so one shot signals exactly once. The
+// threshold must hold for two CONSECUTIVE scale updates before latching — one
+// glitched notify (or a cup nudge) would otherwise both fire the signal early
+// and burn the shot's only chance at it.
+void BrewController::poll_stop_hint(const ScaleSnapshot& s) {
   if (!stop_hint_ && s.connected && s.seq != stop_hint_seq_) {
     stop_hint_seq_ = s.seq;
     const bool over = s.weight_g - start_g_ >=
@@ -605,32 +715,12 @@ void BrewController::poll_unwired(uint32_t now_ms) {
            static_cast<double>(detector_.current_flow_gps()));
     }
   }
-  if (st.event == ShotDetector::Event::kEnded) {
-    timer_.stop(st.end_ms);  // the shot ended when flow ceased, not at confirm
-    const float net = st.end_weight_g - start_g_;
-    if (net >= kUnwiredMinShotG) {
-      logf("Brew: unwired shot ended (%.1fs, %.1fg)\n",
-           static_cast<double>(timer_.elapsed_ms(now_ms)) / 1000.0,
-           static_cast<double>(net));
-      // Settle is timed from st.end_ms, when flow actually ceased — the
-      // detector only confirms it ~kEndSustainMs later, and that wait has
-      // already done part of the settling for us.
-      end_shot(now_ms, st.end_ms);  // duration gate (kMinShotMs) applies in there
-    } else {
-      // A splash/bump, not espresso. Silent idle; the timer resets (not
-      // stops) so the display doesn't advertise the discarded detection's
-      // duration as a real shot time.
-      logf("Brew: unwired detection under %.1fg -> discarded\n",
-           static_cast<double>(net));
-      phase_ = ShotPhase::kIdle;
-      timer_.reset();
-      stop_hint_ = false;
-    }
-  } else if (st.event == ShotDetector::Event::kAborted) {
-    phase_ = ShotPhase::kIdle;  // blackout/runaway — nothing honest to review
-    timer_.reset();
-    stop_hint_ = false;
-  }
+}
+
+void BrewController::discard_run() {
+  phase_ = ShotPhase::kIdle;
+  timer_.reset();
+  stop_hint_ = false;
 }
 
 // Has the drip tail stopped? Measures the weight change over consecutive
@@ -706,8 +796,7 @@ void BrewController::end_shot(uint32_t now_ms, uint32_t end_ms) {
   if (dur < kMinShotMs) {
     logf("Brew: %.1fs run under the shot minimum -> discarded (flush?)\n",
          static_cast<double>(dur) / 1000.0);
-    phase_ = ShotPhase::kIdle;
-    timer_.reset();
+    discard_run();
     return;
   }
   phase_ = ShotPhase::kSettling;
@@ -721,7 +810,7 @@ BrewSnapshot BrewController::snapshot() const {
   return BrewSnapshot{
       .paddle_hw = paddle_.available(),
       .wired_setting = wired_paddle_,
-      .paddle_wired = wired(),
+      .paddle_wired = relay(),
       .paddle_pressed = paddle_on_,
       .brewing = driving_,
       .cleaning = clean_ != CleanMode::kOff,
@@ -882,6 +971,14 @@ void BrewController::set_wired_paddle(bool on) {
   if (on == wired_paddle_) return;
   wired_paddle_ = on;
   if (persist_wired_) persist_wired_(on);
+  // Wiring the paddle is what Auto shot was waiting for: Shot detect (the
+  // default) moves to it. A Manual the user chose stays. Only on this flip —
+  // a unit already wired with kDetect stored runs as Manual (eff_mode).
+  if (on && relay() && mode_ == ShotMode::kDetect) {
+    mode_ = ShotMode::kAuto;
+    if (persist_mode_) persist_mode_(static_cast<int>(mode_));
+    logf("Brew: Shot detect -> Auto shot (paddle wired)\n");
+  }
   // A mode flip mid-anything cancels to idle: the two modes' in-flight state
   // (tare baselines vs detector candidates, frozen reviews) doesn't translate.
   // driving_ matters independently of phase — a MANUAL wired shot (and the

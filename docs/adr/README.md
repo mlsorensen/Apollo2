@@ -26,7 +26,7 @@ record's header; do not edit by hand.
 - 2026-07-18 [The paddle path by board: expander DI/DO on the 4.3C, native GPIO plus an external opto on the P4s](2026-07-18-paddle-output-path-by-board.md) (Accepted; last changed 2026-12-27)
 - 2026-07-23 [P4 boards power-cycle on USB plug or unplug: a break-before-make power mux, not firmware](2026-07-23-p4-usb-plug-power-cycle.md) (Accepted; last changed 2026-10-02)
 - 2026-07-31 [Protecting the paddle sense pin: 1 kΩ in series, then 100 nF at the pin](2026-07-31-paddle-sense-protection.md) (Open; last changed 2026-11-03)
-- 2026-08-24 [No "Start anyway" override for a paddle flip refused without a scale](2026-08-24-paddle-override-without-scale.md) (Dropped; last changed 2026-10-01)
+- 2026-08-24 [No "Start anyway" override for a paddle flip refused without a scale](2026-08-24-paddle-override-without-scale.md) (Dropped; last changed 2026-12-27)
 - 2026-09-16 [Apollo Link: a solid-state bridge so the paddle works without Apollo, on one cable that also powers it](2026-09-16-apollo-link-bridge.md) (Accepted; last changed 2026-11-07)
 - 2026-11-03 [The paddle breaker: a flickering sense input opens the drive until a person resets it](2026-11-03-paddle-breaker.md) (Accepted; last changed 2026-11-03)
 
@@ -46,8 +46,8 @@ record's header; do not edit by hand.
 #### radio
 
 - 2026-07-18 [Acaia driver: weight-stream liveness, the excursion hold, and no vendor references](2026-07-18-acaia-driver-liveness.md) (Accepted; last changed 2026-11-05)
-- 2026-07-18 [Auto-stop fires at target minus a learned overshoot, taught only by target-triggered stops](2026-07-18-auto-stop-overshoot-learning.md) (Open; last changed 2026-11-29)
-- 2026-07-19 [Shot detect (unwired) mode: the weight stream drives the shot state machine](2026-07-19-unwired-shot-detect-mode.md) (Open; last changed 2026-10-17)
+- 2026-07-18 [Auto-stop fires at target minus a learned overshoot, taught only by target-triggered stops](2026-07-18-auto-stop-overshoot-learning.md) (Open; last changed 2026-12-27)
+- 2026-07-19 [Shot detect (unwired) mode: the weight stream drives the shot state machine](2026-07-19-unwired-shot-detect-mode.md) (Open; last changed 2026-12-27)
 - 2026-08-20 [On-scale settings are descriptor-driven and owned by the scale](2026-08-20-scale-device-settings.md) (Accepted; last changed 2026-12-02)
 - 2026-08-24 [The Micra Bluetooth token is minted by a cloud-seed handshake, so Apollo takes it from lmtoken](2026-08-24-micra-pairing-token.md) (Accepted; last changed 2026-08-29)
 - 2026-09-08 [Scale reconnects are parked while the screensaver or setup portal is up; the Micra's only for the portal](2026-09-08-scale-connects-parked-while-idle.md) (Accepted; last changed 2026-11-05)
@@ -68,7 +68,7 @@ record's header; do not edit by hand.
 - 2026-09-12 [Backup and Storage pages: opt-out credentials, restore reboots, Mount is a tap](2026-09-12-backup-and-storage-ux.md) (Accepted; last changed 2026-11-07)
 - 2026-09-22 [Schedule page: one switch per line, triggers not periods, auto-standby from the last use](2026-09-22-schedule-page-design.md) (Accepted; last changed 2026-11-07)
 - 2026-10-24 [Two scales on Home and in Settings: card swap or beside the graph, scan then choose, Swap roles](2026-10-24-two-scales-home-and-settings.md) (Accepted; last changed 2026-11-18)
-- 2026-10-30 [Dose and brew ratio: Record is the bench weight block, the chip builds in, out, ratio](2026-10-30-dose-and-ratio-on-home.md) (Accepted; last changed 2026-11-07)
+- 2026-10-30 [Dose and brew ratio: Record is the bench weight block, the chip builds in, out, ratio](2026-10-30-dose-and-ratio-on-home.md) (Accepted; last changed 2026-12-27)
 - 2026-11-01 [Home panel cards share their rows, and a line never moves without asking](2026-11-01-home-cards-share-rows.md) (Accepted; last changed 2026-11-01)
 - 2026-11-04 [The graph legend's box: shaped to its digits, unit pinned, no repaint throttle](2026-11-04-graph-legend-sizing.md) (Accepted; last changed 2026-12-02)
 - 2026-11-07 [Settings rows have one standard height per tier; controls are sized to fit it](2026-11-07-settings-rows-standard-height.md) (Accepted; last changed 2026-11-07)
@@ -113,11 +113,11 @@ record's header; do not edit by hand.
 | 2026-07-09 | 2026-11-07 | [P4 radio over the on-board ESP32-C6: esp-nimble-cpp, hostedInitBLE first, a self-updating slave, and measure the DMA pool](2026-07-09-p4-hosted-radio.md) | platform | Accepted |
 | 2026-07-17 | 2026-11-07 | [P4 silicon revisions: two binary-incompatible generations, one image each, picked per unit](2026-07-17-p4-silicon-revisions.md) | platform | Accepted |
 | 2026-07-18 | 2026-11-05 | [Acaia driver: weight-stream liveness, the excursion hold, and no vendor references](2026-07-18-acaia-driver-liveness.md) | radio | Accepted |
-| 2026-07-18 | 2026-11-29 | [Auto-stop fires at target minus a learned overshoot, taught only by target-triggered stops](2026-07-18-auto-stop-overshoot-learning.md) | radio | Open |
+| 2026-07-18 | 2026-12-27 | [Auto-stop fires at target minus a learned overshoot, taught only by target-triggered stops](2026-07-18-auto-stop-overshoot-learning.md) | radio | Open |
 | 2026-07-18 | 2026-11-07 | [Board peripherals: the 4.3C's register expander, one ES8311 driver, and battery state from voltage alone](2026-07-18-board-peripherals-audio-battery-expander.md) | hardware | Accepted |
 | 2026-07-18 | 2026-12-27 | [The paddle path by board: expander DI/DO on the 4.3C, native GPIO plus an external opto on the P4s](2026-07-18-paddle-output-path-by-board.md) | hardware | Accepted |
 | 2026-07-18 | 2026-09-09 | [S3 boards: bring NimBLE up before WiFi, and never script a reset over USB-CDC](2026-07-18-s3-boot-order-and-serial-reset-trap.md) | platform | Accepted |
-| 2026-07-19 | 2026-10-17 | [Shot detect (unwired) mode: the weight stream drives the shot state machine](2026-07-19-unwired-shot-detect-mode.md) | radio | Open |
+| 2026-07-19 | 2026-12-27 | [Shot detect (unwired) mode: the weight stream drives the shot state machine](2026-07-19-unwired-shot-detect-mode.md) | radio | Open |
 | 2026-07-22 | 2026-11-03 | [Flush and backflush: one duration everywhere, the sequence in the controller, Standby \| Flush on Home](2026-07-22-flush-and-backflush-on-home.md) | ux | Accepted |
 | 2026-07-22 | 2026-11-07 | [Releases are built by CI and published only after a maintainer approves](2026-07-22-release-process-and-publish-gate.md) | ota-release | Accepted |
 | 2026-07-23 | 2026-10-02 | [P4 boards power-cycle on USB plug or unplug: a break-before-make power mux, not firmware](2026-07-23-p4-usb-plug-power-cycle.md) | hardware | Accepted |
@@ -128,7 +128,7 @@ record's header; do not edit by hand.
 | 2026-07-31 | 2026-11-03 | [Protecting the paddle sense pin: 1 kΩ in series, then 100 nF at the pin](2026-07-31-paddle-sense-protection.md) | hardware | Open |
 | 2026-08-20 | 2026-12-02 | [On-scale settings are descriptor-driven and owned by the scale](2026-08-20-scale-device-settings.md) | radio | Accepted |
 | 2026-08-24 | 2026-08-29 | [The Micra Bluetooth token is minted by a cloud-seed handshake, so Apollo takes it from lmtoken](2026-08-24-micra-pairing-token.md) | radio | Accepted |
-| 2026-08-24 | 2026-10-01 | [No "Start anyway" override for a paddle flip refused without a scale](2026-08-24-paddle-override-without-scale.md) | hardware | Dropped |
+| 2026-08-24 | 2026-12-27 | [No "Start anyway" override for a paddle flip refused without a scale](2026-08-24-paddle-override-without-scale.md) | hardware | Dropped |
 | 2026-09-04 | 2026-11-05 | [Idle screen: Lion / Apollo / Alternate / Dim / Off, with a per-board dim floor](2026-09-04-idle-screen-styles.md) | ux | Accepted |
 | 2026-09-07 | 2026-11-07 | [NVS settings are add-only, and a restore from the card is a replace](2026-09-07-nvs-add-only-settings-compat.md) | ota-release | Accepted |
 | 2026-09-07 | 2026-11-07 | [OTA install runs in its own early-boot mode, not inside the running app](2026-09-07-ota-install-boot-mode.md) | ota-release | Accepted |
@@ -152,7 +152,7 @@ record's header; do not edit by hand.
 | 2026-10-24 | 2026-11-07 | [Two scale slots: the slot is the role, and roles sit over links](2026-10-24-two-scale-slots-roles-over-links.md) | radio | Accepted |
 | 2026-10-24 | 2026-11-18 | [Two scales on Home and in Settings: card swap or beside the graph, scan then choose, Swap roles](2026-10-24-two-scales-home-and-settings.md) | ux | Accepted |
 | 2026-10-26 | 2026-11-07 | [A quiet touch controller gets counters and a live probe, not an automatic reset](2026-10-26-touch-controller-health-probe.md) | platform | Accepted |
-| 2026-10-30 | 2026-11-07 | [Dose and brew ratio: Record is the bench weight block, the chip builds in, out, ratio](2026-10-30-dose-and-ratio-on-home.md) | ux | Accepted |
+| 2026-10-30 | 2026-12-27 | [Dose and brew ratio: Record is the bench weight block, the chip builds in, out, ratio](2026-10-30-dose-and-ratio-on-home.md) | ux | Accepted |
 | 2026-10-30 | 2026-12-15 | [Umbra battery: estimate the level once the scale's gauge freezes on sleep](2026-10-30-umbra-battery-estimate.md) | radio | Open |
 | 2026-11-01 | 2026-11-01 | [Home panel cards share their rows, and a line never moves without asking](2026-11-01-home-cards-share-rows.md) | ux | Accepted |
 | 2026-11-03 | 2026-11-03 | [The paddle breaker: a flickering sense input opens the drive until a person resets it](2026-11-03-paddle-breaker.md) | hardware | Accepted |

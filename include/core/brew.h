@@ -10,19 +10,19 @@
 //
 // Two ways into the shot lifecycle, selected by ShotMode (+ the wired-paddle
 // setting):
-//   WIRED (mode kAuto/kManual with the harness) — the device sits in the
-//   Micra's paddle circuit (the 4.3C's isolated DO/DI, or a relay on
-//   plain-GPIO boards; core::IPaddle) and shots start/stop on paddle edges,
-//   with weight-triggered auto-stop in kAuto.
-//   DETECTOR (mode kDetect, or any mode without the harness) — a weight-stream
-//   detector (core::ShotDetector) infers shot start/end from the scale alone.
-//   No auto-stop, no overshoot learning, no review-reject flash; the target
-//   weight is informational only (the stop_hint flash stands in for the
-//   auto-stop). Where the paddle HARDWARE exists, the detector path still
-//   relays it pass-through — sense + drive, no timer/phase involvement — so a
-//   wired rig can use detect mode (or test it) by just flipping the pill.
+//   WIRED (the harness fitted and "Wired paddle" on; kAuto or kManual) — the
+//   device sits in the Micra's paddle circuit (the 4.3C's isolated DO/DI, or a
+//   relay on plain-GPIO boards; core::IPaddle). The paddle says when a shot
+//   starts and ends, a connected scale makes it a tracked shot (plot, settle,
+//   review, history), and the mode only decides who stops it: the weight in
+//   kAuto, the person in kManual (the stop_hint flash says when).
+//   DETECTOR (no harness; kDetect) — a weight-stream detector
+//   (core::ShotDetector) infers shot start/end from the scale alone. No
+//   auto-stop; the stop_hint flash stands in. Where the paddle HARDWARE exists
+//   but the setting is off, the paddle is still relayed pass-through — sense +
+//   drive, no timer/phase involvement.
 //
-// The WIRED shot lifecycle (core::BrewController):
+// The WIRED shot lifecycle in kAuto (core::BrewController):
 //   Idle -> (paddle ON edge, shot mode armed, scale connected) Brewing: tare,
 //   ESP shot timer starts, graph resets -> target-overshoot reached (or manual
 //   paddle OFF): line opened, timer stops -> Review: graph frozen for reading,
@@ -34,6 +34,11 @@
 // stays off) and review_reject_seq ticks so the UI can flash the Reset
 // button. Automation only re-arms from kIdle, so relaying there would
 // silently run a manual shot when the user expected an auto one.
+//
+// In kManual the same phases run from the same edges with no tare (the shot is
+// net of start_weight_g), nothing is ever refused or swallowed (an ON edge in
+// kReview dismisses it and starts the next shot), and only the paddle ends the
+// shot. With no scale connected at the flip there is a timer and no phases.
 //
 // The UNWIRED lifecycle drives the SAME phases from the detector: a confirmed
 // detection enters kBrewing with a retroactive timer start (honest duration
@@ -49,12 +54,14 @@ namespace core {
 // How shots start/stop (BrewSnapshot::mode; the Home pill cycles it).
 //   kAuto   — wired only: paddle edges run the shot, weight auto-stop.
 //   kDetect — the weight-stream detector infers start/end; no auto-stop (the
-//             stop_hint flash stands in). Works wired (paddle relays pass-
-//             through) and unwired alike.
-//   kManual — nothing armed: wired rigs still relay the paddle + run the ESP
-//             timer on edges; unwired shows the scale's own timer.
-// A wired rig offers all three; without a wired paddle kAuto is unavailable
-// (a persisted kAuto degrades to kDetect, which snapshot() reports).
+//             stop_hint flash stands in). Unwired only.
+//   kManual — the person runs the shot. Wired: timed on the paddle edges and
+//             tracked when the scale is connected. Unwired: nothing armed, the
+//             scale's own timer shows.
+// A wired rig offers kAuto and kManual, an unwired one kDetect and kManual. A
+// stored mode the rig doesn't offer is read as one it does (kAuto -> kDetect
+// unwired, kDetect -> kManual wired), which snapshot() reports; the stored
+// value stays.
 enum class ShotMode : uint8_t { kManual = 0, kAuto = 1, kDetect = 2 };
 
 // Cleaning cycles, both of which need the wired relay (there is no other way
@@ -98,7 +105,7 @@ struct BrewSnapshot {
   bool  wired_setting;    // the raw "Wired paddle" user setting (drives the
                           // Settings switch; paddle_wired below is the effect)
   bool  paddle_wired;     // paddle edges are the shot-phase source right now:
-                          // paddle_hw && the user setting && mode != kDetect.
+                          // paddle_hw && the user setting (the same as relay).
                           // False = detector-driven (see the header comment)
   bool  paddle_pressed;   // the physical paddle is currently engaged (wired only)
   bool  brewing;          // the line is held closed (machine running via us)
@@ -109,12 +116,14 @@ struct BrewSnapshot {
   bool  baseline_set;     // starting weight confirmed post-tare (kBrewing only;
                           // the UI re-clears the graph here to shed the
                           // cup-placement spike + its inflated Y axis)
-  float start_weight_g;   // shot baseline weight. ~0 wired (post-tare); unwired
-                          // it's the detector's untared baseline — the UI
-                          // subtracts it so the review plot shows shot grams
-  float target_weight_g;  // stop target (informational when !paddle_wired)
+  float start_weight_g;   // shot baseline weight. ~0 in kAuto (post-tare);
+                          // otherwise untared (see shot_untared) — the UI
+                          // subtracts it so the plot shows shot grams. In a
+                          // wired kManual shot it can move once, when the flow
+                          // starts (cup placed or tared after the flip)
+  float target_weight_g;  // stop target (kAuto), else what stop_hint aims at
   float overshoot_g;      // current learned drip/lag compensation (the relay's)
-  float hint_overshoot_g; // the same for the unwired stop hint (reaction time
+  float hint_overshoot_g; // the same for the stop hint (reaction time
                           // included); the UI shows whichever the effective
                           // mode stops on
   int   review_hold_s;    // how long kReview lingers before auto-dismissing
@@ -130,7 +139,7 @@ struct BrewSnapshot {
                                // stays off; the UI pops "connect the scale or
                                // pick Manual mode". Standby wake flips are
                                // never refused (no shot involved).
-  bool  stop_hint;        // unwired shots only: the running shot has reached the
+  bool  stop_hint;        // no auto-stop (kDetect, wired kManual): the shot has reached the
                           // point where the auto-stop WOULD fire (target -
                           // overshoot, led by ~250ms of current flow for human
                           // reaction time) — the UI flashes "stop the shot now".
@@ -143,9 +152,7 @@ struct BrewSnapshot {
 
   // --- Drive line + cleaning (see the kBackflush* constants) ---------------
   bool  relay;            // the drive line is usable: paddle hardware + the
-                          // "Wired paddle" setting. Unlike paddle_wired this
-                          // ignores the shot mode — a detect-mode wired rig
-                          // can still flush and backflush.
+                          // "Wired paddle" setting
   bool  clean_ready;      // a flush/backflush could START right now: relay,
                           // machine not in standby, no shot in flight
   bool  flush_running;    // a flush the Home button can Stop is running: its
@@ -186,12 +193,6 @@ inline bool esp_shot_timer(const BrewSnapshot& b) {
   return b.paddle_wired || b.mode == ShotMode::kDetect;
 }
 
-// True while the weight readout should show shot grams (raw minus the
-// detector's baseline): unwired shots never tare, so from detection through
-// the settle tail the raw reading includes the cup. Wired shots tare at start
-// — raw IS shot grams. kReview excluded: the frozen readout is written once
-// at the freeze (already net). One definition — the label writer (update_home)
-// and the fast writer (pump_scale_chart) must never disagree.
 // True while a shot is in flight: running, or stopped but still capturing the
 // drip tail (kSettling) — the window where the live weight stream must not be
 // disturbed. Taring would shift the baseline the stop/overshoot math runs on;
@@ -200,8 +201,24 @@ inline bool shot_in_flight(const BrewSnapshot& b) {
   return b.phase == ShotPhase::kBrewing || b.phase == ShotPhase::kSettling;
 }
 
-inline bool unwired_net_weight(const BrewSnapshot& b) {
-  return !b.paddle_wired && b.baseline_set && shot_in_flight(b);
+// Only an Auto shot tares: every other shot is measured from the weight it
+// started at, cup included.
+inline bool shot_untared(const BrewSnapshot& b) {
+  return !b.paddle_wired || b.mode == ShotMode::kManual;
+}
+
+// What comes off a raw reading to get shot grams (0 where the shot was tared).
+inline float shot_tare_g(const BrewSnapshot& b) {
+  return shot_untared(b) ? b.start_weight_g : 0.0f;
+}
+
+// True while the weight readout should show shot grams rather than the raw
+// reading: an untared shot from its start through the settle tail. kReview
+// excluded: the frozen readout is written once at the freeze (already net).
+// One definition — the label writer (update_home) and the fast writer
+// (pump_scale_chart) must never disagree.
+inline bool shows_net_weight(const BrewSnapshot& b) {
+  return shot_untared(b) && b.baseline_set && shot_in_flight(b);
 }
 
 class IBrewController {
@@ -216,7 +233,7 @@ class IBrewController {
   virtual void set_target_weight_g(float grams) = 0;
 
   // Select how shots start/stop (see ShotMode). kAuto without a wired paddle
-  // behaves as (and reports) kDetect. Paddle pass-through keeps working in
+  // behaves as (and reports) kDetect, kDetect with one as kManual. Paddle pass-through keeps working in
   // every mode. Persisted.
   virtual void set_shot_mode(ShotMode mode) = 0;
 
@@ -232,8 +249,8 @@ class IBrewController {
   virtual void set_detect_lead_in_s(int seconds) = 0;
 
   // The "Wired paddle" setting (only meaningful on boards with paddle hardware;
-  // a no-op elsewhere — they are always unwired). Flipping it mid-shot cancels
-  // to kIdle. Persisted.
+  // a no-op elsewhere — they are always unwired). Turning it on moves a stored
+  // kDetect to kAuto. Flipping it mid-shot cancels to kIdle. Persisted.
   virtual void set_wired_paddle(bool on) = 0;
 
   // Auto-flush run time in seconds (0 = off; the UI offers Off/3s/6s). Needs

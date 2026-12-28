@@ -9,6 +9,15 @@ maps — plain ASCII plus `— – → … × ' "` — or they render as empty b
 Each version lists `### Features` first, then `### Fixes` (the device shows
 the headings as plain lines); leave out a list that would be empty.
 
+## Unreleased
+
+### Features
+- **Manual shots are full shots.** With a wired paddle and the scale connected, a Manual shot now has the graph, review and History. Timer, weight and graph start at the flip, and the pill flashes Stop as you near the target; you flip the paddle back.
+- **Auto shot turns on with the paddle.** Switching on Wired paddle moves the shot mode from Shot detect to Auto shot. Shot detect is now only for machines without a wired paddle. If yours is wired and was set to it, it becomes Manual: you still stop the shot.
+
+### Fixes
+- **A quick flush no longer uses up your recorded dose.** With a wired paddle, a flush before the shot took the dose. It now stays for the real shot.
+
 ## v1.6.0
 
 ### Features

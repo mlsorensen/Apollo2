@@ -503,6 +503,11 @@ from its slugs). Don't de-list it again without asking.
   sets it before `begin()`.
   Rev 0.7 is the last rev (there is no 0.8); D3 must be UNIDIRECTIONAL.
   → docs/adr/2026-09-16-apollo-link-bridge.md
+- Shot modes follow the wiring (issue #20): wired = Auto shot / Manual, unwired
+  = Shot detect / Manual. `eff_mode()` reads a stored mode the rig doesn't
+  offer as one it does and never rewrites it. Only an Auto shot tares:
+  subtract through `core::shot_tare_g()`, never `paddle_wired`.
+  → docs/adr/2026-07-19-unwired-shot-detect-mode.md
 - Paddle breaker (core/brew_controller): every drive goes through
   `set_drive()`; trips on 10 rejected pulses or 4 sub-500 ms accepted pulses
   per 60 s. NEVER add a rate rule on accepted edges (a backflush is 10+

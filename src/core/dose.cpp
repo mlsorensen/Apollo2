@@ -213,6 +213,13 @@ SpentDose DoseTracker::take_for_shot() {
   return s;
 }
 
+void DoseTracker::restore(const SpentDose& spent) {
+  if (pending_g_ > 0.0f) return;
+  if (spent.source == DoseSource::kRecorded) pending_g_ = spent.grams;
+  // Nothing was taken although a default is set: the user had skipped it.
+  else if (spent.source == DoseSource::kNone && default_g_ > 0.0f) default_skipped_ = true;
+}
+
 float brew_ratio(float final_g, float dose_g) {
   if (final_g <= 0.0f || dose_g <= 0.0f) return 0.0f;
   return final_g / dose_g;

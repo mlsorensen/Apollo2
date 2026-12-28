@@ -25,7 +25,7 @@ struct ShotSummary {
   uint32_t id;         // store-assigned, monotonic
   int64_t unix_time;   // shot END, UTC epoch
   uint32_t duration_ms;
-  float target_g;      // 0 = no target (manual/stopwatch shot)
+  float target_g;      // 0 = no target
   float final_g;       // settled net weight
   float avg_gps;       // final_g / duration
   ShotMode mode = ShotMode::kAuto;  // effective mode the shot ran under

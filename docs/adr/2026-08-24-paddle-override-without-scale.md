@@ -2,7 +2,7 @@
 
 - **Status:** Dropped (the override); the replacement, Manual mode as the way out, is Accepted
 - **Area:** hardware
-- **First decided:** 2026-08-24 · **Last changed:** 2026-10-01
+- **First decided:** 2026-08-24 · **Last changed:** 2026-12-27
 - **Boards:** every board with a wired paddle
 
 ## Context
@@ -38,7 +38,10 @@ known-but-disconnected scale keeps the chosen mode and its guard
 
 - Refusals stay the default so brew-by-weight protects normal use. The
   wired path refuses in Auto shot (`poll_wired`), the pass-through relay
-  in Shot detect (`poll_unwired`); both tick `scale_refuse_seq`.
+  (harness fitted, Wired paddle off) in Shot detect (`poll_unwired`); both
+  tick `scale_refuse_seq`.
+- Manual tracks the shot when the scale is connected and only times it when
+  it is not, so the way out costs nothing when the scale is there.
 - Standby wake flips are exempt from the refusal and OFF edges always
   relay.
 
@@ -70,6 +73,7 @@ No measurements; a UX decision. Two bench observations shaped it:
 - 2026-08-09: no-scale refusal with a toast (`4110485`).
 - 2026-08-24: override built and reverted; toast reworded; mode switch cancels the timer (`87c5187`).
 - 2026-10-01: no paired scale means Manual (`74eef72`).
+- 2026-12-27: a wired unit has no Shot detect; Manual shots are tracked when the scale is connected (issue #20).
 
 ### Sources
 

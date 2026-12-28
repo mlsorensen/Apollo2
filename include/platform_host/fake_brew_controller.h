@@ -12,15 +12,16 @@ namespace host {
 class FakeBrewController : public core::IBrewController {
  public:
   core::BrewSnapshot snapshot() const override {
-    // Same degradation rule as the real controller: kAuto without the wired
-    // relay reports (and behaves as) kDetect.
+    // Same rule as the real controller's eff_mode(): kAuto only with the wired
+    // relay, kDetect only without it.
     const bool relay = paddle_hw_ && wired_;
     const core::ShotMode eff =
-        (mode_ == core::ShotMode::kAuto && !relay) ? core::ShotMode::kDetect : mode_;
+        relay ? (mode_ == core::ShotMode::kDetect ? core::ShotMode::kManual : mode_)
+              : (mode_ == core::ShotMode::kAuto ? core::ShotMode::kDetect : mode_);
     return core::BrewSnapshot{
         .paddle_hw = paddle_hw_,
         .wired_setting = wired_,
-        .paddle_wired = relay && eff != core::ShotMode::kDetect,
+        .paddle_wired = relay,
         .paddle_pressed = paddle_,
         .brewing = brewing_,
         .cleaning = false,

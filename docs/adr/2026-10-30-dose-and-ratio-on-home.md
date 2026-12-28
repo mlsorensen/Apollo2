@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** ux
-- **First decided:** 2026-10-30 · **Last changed:** 2026-11-07
+- **First decided:** 2026-10-30 · **Last changed:** 2026-12-27
 - **Boards:** every board with the large Home layout; needs an espresso scale (the ratio needs a yield) and, for weighing, a bench scale
 
 ## Context
@@ -45,6 +45,9 @@ line to the Home cards (`2026-11-01-home-cards-share-rows.md`).
 - **Walk-away clearing**, silent: screensaver start, a scale link down for
   30 s (once it has been seen up since the Record), Micra to standby, or
   60 min. A correction is × then Record ([was re-Record replaces](#history)).
+- **A flush gives the dose back.** A wired shot spends the dose when it
+  starts, before anyone can know it is only a flush; a run the controller
+  discards hands it back (`DoseTracker::restore`), a skipped default included.
 - **Storage:** `ShotSummary.dose_g` and `dose_src` (recorded / default) as
   trailing CSV columns; History shows the ratio.
 - **Opt-in** ([since v1.3.0-beta.2](#history)): "Record dose" is off until
@@ -155,6 +158,8 @@ line to the Home cards (`2026-11-01-home-cards-share-rows.md`).
   dose weighed in stages is offered whole; a recorded dose locks the card
   until × / the shot (re-Record replaced before) (feat/v1.4, for v1.4.0);
   later the same day a settled zero resets the base (the tare case).
+- 2026-12-27: a discarded flush returns the dose (issue #20: tracked Manual
+  shots made a pre-shot flush start a shot; Auto shot had the same fault).
 
 ### Sources
 

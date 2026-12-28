@@ -2,7 +2,7 @@
 
 - **Status:** Open (the rules stand; what left the 2026-11-29 shot with a stale baseline is unproven, a tare landing after the deadline being the suspect)
 - **Area:** radio
-- **First decided:** 2026-07-18 · **Last changed:** 2026-11-29
+- **First decided:** 2026-07-18 · **Last changed:** 2026-12-27
 - **Boards:** all with a paddle drive (the hint variant on every board)
 
 ## Context
@@ -44,10 +44,10 @@ minus overshoot, adapt the overshoot from each shot's settled weight.
   ([constants](#constants), [why not every
   shot](#alternatives-and-dead-ends)).
 - Only TARGET-TRIGGERED stops teach: the relay cut (`auto_stopped_`) teaches
-  `overshoot_g_`; a Detect-mode shot where the stop HINT fired teaches a
-  separate `hint_overshoot_g_`, which also contains the user's reaction time
+  `overshoot_g_`; a shot without auto-stop (Detect, or wired Manual) where
+  the stop HINT fired teaches a separate `hint_overshoot_g_`, which also contains the user's reaction time
   ([why two](#alternatives-and-dead-ends)). A shot the user simply chose to
-  stop teaches nothing in either mode.
+  stop teaches nothing in any mode.
 - The settle ENDS when the drips stop, not on a fixed timer, and requires
   fresh samples so a stalled stream cannot read as "settled" ([why not a
   fixed 3 s](#alternatives-and-dead-ends), [why two calm windows](#ev-calm)).
@@ -178,6 +178,7 @@ mean "settled".
 - 2026-11-04: short shots after a bean change observed; issue #7 opened (target v1.4.0).
 - 2026-11-07: "Learned drip" readout + Reset on the Target row (issue #7, feat/v1.4 for v1.4.0).
 - 2026-11-29: a shot ran past its target to the machine's limit; baseline log lines, a mid-shot tare carry and the 60 s Auto limit added (feat/v1.4 for v1.4.0). The carry was replaced the same day by the stale-baseline rule and the deadline went from 1.2 s to 2.5 s. What made that shot's baseline stale is unproven.
+- 2026-12-27: wired Manual shots are tracked and teach the hint overshoot like Detect shots (issue #20).
 
 ### Sources
 
