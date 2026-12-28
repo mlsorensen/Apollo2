@@ -253,7 +253,9 @@ class BrewController : public IBrewController {
   // The three counters below serve kSettling (the drip test) AND, while
   // kBrewing, the stale-baseline rule's evidence count (since-ms / last seq /
   // fresh readings). The phases are exclusive and end_shot() re-arms them, so
-  // the rule costs no state of its own (memory budget rule).
+  // the rule costs no state of its own (memory budget rule). A held jump in a
+  // Manual shot borrows the first two (when it began / the baseline before it);
+  // the drip test does not run meanwhile and reopens its window after.
   uint32_t settle_mark_ms_ = 0;   // rate-window start (0 = not yet opened)
   float settle_mark_g_ = 0.0f;
   uint32_t settle_mark_seq_ = 0;  // stream liveness for that window
@@ -332,13 +334,20 @@ class BrewController : public IBrewController {
   // Extra gate where the person stops the shot (kDetect, wired kManual): a run
   // that gained less than this is a splash, a bump or a flush, not espresso.
   static constexpr float kMinShotG = 5.0f;
-  // Wired Manual, what cannot be espresso between two readings: a rise of more
-  // than kJumpUpG plus kJumpUpGps over the time between them, or any fall of
-  // more than kJumpDownG. The scale then gets kJumpSettleMs to come to rest.
-  static constexpr float kJumpUpG = 5.0f;
-  static constexpr float kJumpUpGps = 5.0f;
-  static constexpr float kJumpDownG = 2.0f;
+  // Wired Manual, a cup being moved (hold_net_across_jumps): a change over the
+  // last kJumpWindowMs of more than kJumpG plus kJumpGps times that span, or a
+  // net weight below -kJumpRestG (a tare). Anything smaller is left to the scale:
+  // a touch takes back on release what it added. The hold ends after
+  // kJumpSettleMs without a step of kJumpRestG.
+  static constexpr uint32_t kJumpWindowMs = 400;
+  static constexpr float kJumpG = 15.0f;
+  static constexpr float kJumpGps = 5.0f;
+  static constexpr float kJumpRestG = 2.0f;
   static constexpr uint32_t kJumpSettleMs = 600;
+  static constexpr float kJumpMaxFlowS = 2.0f;
+  // Past the settle ceiling a Manual shot waits this long for the scale to come
+  // to rest, then freezes on the held weight.
+  static constexpr uint32_t kJumpSettleExtraMs = 2000;
   // Wired Manual: a paddle still on after this long was left on (the machine
   // ends a brew by itself around 60 s). The tracking ends; the line stays.
   static constexpr uint32_t kManualTrackLimitMs = 120000;

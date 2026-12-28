@@ -38,8 +38,10 @@ void BrewController::poll(uint32_t now_ms) {
     const ScaleSnapshot s = scale_.snapshot();
     if (!s.connected) {
       phase_ = ShotPhase::kIdle;  // scale gone -> nothing left to review
-    } else if ((settled(now_ms, s) || reached(now_ms, settle_until_ms_)) &&
-               (baseline_set_ || !manual_in_flight())) {  // never freeze mid-jump
+    } else if (manual_in_flight() && !baseline_set_
+                   // The cup is being moved: wait for the scale, not forever.
+                   ? reached(now_ms, settle_until_ms_ + kJumpSettleExtraMs)
+                   : settled(now_ms, s) || reached(now_ms, settle_until_ms_)) {
       // Overshoot learning (apollo-style): the stop happened overshoot early;
       // the drips have now settled, so the miss vs target is exactly the error
       // in that estimate. Only TARGET-TRIGGERED stops teach — a stop the user
@@ -406,7 +408,7 @@ void BrewController::poll_wired(uint32_t now_ms) {
             stop_hint_over_ = 0;
             stop_hint_seq_ = s0.seq;
             detector_.reset();
-            detector_.poll(now_ms, s0.weight_g, true);  // the first jump is judged from here
+            detector_.sample(now_ms, s0.weight_g);  // the first jump is judged from here
             start_g_ = s0.weight_g;
             baseline_set_ = true;
             logf("Brew: manual shot tracked (baseline %.1f g)\n",
@@ -562,36 +564,62 @@ void BrewController::poll_wired(uint32_t now_ms) {
 
 // People flip first and then put the cup down or tare, and lift the cup before
 // the paddle is off. None of it is espresso: across a jump the shot's net weight
-// stands still and the baseline takes the difference, until the reading has been
-// free of jumps for kJumpSettleMs (baseline_set_ is false meanwhile, so the UI
-// holds the plot). What drips during that half second is lost.
+// stands still at what it was just before, and the baseline takes the
+// difference until the scale is at rest again (baseline_set_ is false meanwhile,
+// so the UI holds the plot). If the scale then reads as if nothing had happened
+// — a cup lifted and put back, a bad reading — the old baseline stands and
+// nothing is lost; otherwise what dripped in between is.
 //
 // The detector only keeps the samples here (and the flow rate the stop hint
-// leads by); its events are ignored, the paddle alone ends the shot.
+// leads by); it classifies nothing, the paddle alone ends the shot.
 bool BrewController::hold_net_across_jumps(uint32_t now_ms) {
   const ScaleSnapshot s = scale_.snapshot();
   // One look per scale update: a stalled stream must not read as a jump later.
   if (!s.connected || s.seq == stop_hint_seq_) return false;
   stop_hint_seq_ = s.seq;
+  const float w = s.weight_g;
   if (detector_.has_sample()) {
-    const float d = s.weight_g - detector_.last_weight_g();
-    const float dt_s = static_cast<float>(now_ms - detector_.last_sample_ms()) / 1000.0f;
-    if (d > kJumpUpG + kJumpUpGps * dt_s || d < -kJumpDownG) {
-      if (baseline_set_)
-        logf("Brew: weight jumped %+.1f g -> shot held at %.1f g\n", static_cast<double>(d),
-             static_cast<double>(detector_.last_weight_g() - start_g_));
-      baseline_set_ = false;
-      baseline_at_ms_ = now_ms + kJumpSettleMs;
-    }
-    if (!baseline_set_) {
+    float ref_g;
+    uint32_t ref_ms;
+    if (baseline_set_) {
+      detector_.sample_before(now_ms, kJumpWindowMs, &ref_g, &ref_ms);
+      const float d = w - ref_g;
+      const float limit = kJumpG + kJumpGps * static_cast<float>(now_ms - ref_ms) / 1000.0f;
+      if (d > limit || d < -limit || w - start_g_ < -kJumpRestG) {
+        const float held = ref_g - start_g_;
+        logf("Brew: weight jumped %+.1f g -> shot held at %.1f g\n",
+             static_cast<double>(d), static_cast<double>(held));
+        settle_mark_g_ = start_g_;
+        settle_mark_ms_ = ref_ms;
+        baseline_set_ = false;
+        baseline_at_ms_ = now_ms + kJumpSettleMs;
+        start_g_ = w - held;
+        detector_.reset();  // the flow rate restarts on this side of the jump
+      }
+    } else {
+      detector_.sample_before(now_ms, 0, &ref_g, &ref_ms);  // the last reading
+      const float d = w - ref_g;
       start_g_ += d;
-      if (reached(now_ms, baseline_at_ms_)) baseline_set_ = true;
-      detector_.reset();  // the flow rate restarts on this side of the jump
+      if (d > kJumpRestG || d < -kJumpRestG) baseline_at_ms_ = now_ms + kJumpSettleMs;
+      if (reached(now_ms, baseline_at_ms_)) {
+        const float held = w - start_g_;
+        const float net = w - settle_mark_g_;  // as if nothing had happened
+        float flow_s = static_cast<float>(now_ms - settle_mark_ms_) / 1000.0f;
+        if (flow_s > kJumpMaxFlowS) flow_s = kJumpMaxFlowS;
+        if (net >= held - kJumpRestG &&
+            net <= held + 1.0f + kJumpGps * flow_s) {
+          start_g_ = settle_mark_g_;
+        } else {
+          hint_fired_ = false;  // drips were lost: the result teaches nothing
+        }
+        logf("Brew: scale at rest -> shot at %.1f g\n", static_cast<double>(w - start_g_));
+        baseline_set_ = true;
+        stale_clear();  // the drip test starts over
+      }
+      detector_.reset();
     }
   }
-  detector_.poll(now_ms, s.weight_g, true);
-  // Its end event empties the history: keep the last sample to judge from.
-  if (!detector_.has_sample()) detector_.poll(now_ms, s.weight_g, true);
+  detector_.sample(now_ms, w);
   return true;
 }
 

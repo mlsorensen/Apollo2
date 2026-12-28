@@ -3479,10 +3479,13 @@ void App::pump_scale_chart() {
     stop_hint_seen_ = bsnap.stop_hint;
     const bool entering_brew =
         bsnap.phase == core::ShotPhase::kBrewing && shot_phase_ != core::ShotPhase::kBrewing;
-    // A wired run that was no shot after all (a flush; the controller cleared
-    // its timer) gives the dose it took back: the coffee is still to be pulled.
+    // A wired run that was no shot after all gives the dose it took back: the
+    // coffee is still to be pulled. That is a run the paddle ended (or a cancel,
+    // which clears the timer); a shot whose scale went away mid-pour still has
+    // the line closed here and has spent it.
     if (bsnap.paddle_wired && shot_phase_ == core::ShotPhase::kBrewing &&
-        bsnap.phase == core::ShotPhase::kIdle && bsnap.shot_ms == 0 && dose_active()) {
+        bsnap.phase == core::ShotPhase::kIdle && (bsnap.shot_ms == 0 || !bsnap.brewing) &&
+        dose_active()) {
       dose_.restore({shot_dose_g_, shot_dose_src_});
       shot_dose_g_ = 0.0f;
       shot_dose_src_ = core::DoseSource::kNone;

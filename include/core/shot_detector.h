@@ -60,11 +60,17 @@ class ShotDetector {
   // The newest stored sample, for a caller that judges steps itself.
   bool has_sample() const { return hist_n_ > 0; }
   float last_weight_g() const { return hist_w_[(hist_head_ - 1 + kHistCap) % kHistCap]; }
-  uint32_t last_sample_ms() const { return last_sample_ms_; }
+  // Store a sample and refresh the flow rate without classifying anything: for a
+  // shot whose start and end are already known (wired Manual).
+  void sample(uint32_t now_ms, float weight_g);
+  // The newest stored sample at least `age_ms` old, else the oldest one. Only
+  // with has_sample().
+  void sample_before(uint32_t now_ms, uint32_t age_ms, float* weight_g, uint32_t* at_ms) const;
 
  private:
   enum class State : uint8_t { kIdle, kCandidate, kActive };
 
+  void store(uint32_t now_ms, float weight_g);
   float flow_gps(uint32_t now_ms, uint32_t* t_ref, float* w_ref) const;
 
   State state_ = State::kIdle;

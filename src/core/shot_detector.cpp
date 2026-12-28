@@ -35,6 +35,33 @@ float ShotDetector::flow_gps(uint32_t now_ms, uint32_t* t_ref, float* w_ref) con
   return (hist_w_[newest] - hist_w_[ref]) / span_s;
 }
 
+void ShotDetector::store(uint32_t now_ms, float weight_g) {
+  hist_t_[hist_head_] = now_ms;
+  hist_w_[hist_head_] = weight_g;
+  hist_head_ = (hist_head_ + 1) % kHistCap;
+  if (hist_n_ < kHistCap) ++hist_n_;
+  last_sample_ms_ = now_ms;
+}
+
+void ShotDetector::sample(uint32_t now_ms, float weight_g) {
+  if (hist_n_ > 0 && now_ms - last_sample_ms_ < kSampleMs) return;
+  store(now_ms, weight_g);
+  uint32_t t_ref = now_ms;
+  float w_ref = weight_g;
+  last_flow_gps_ = flow_gps(now_ms, &t_ref, &w_ref);
+}
+
+void ShotDetector::sample_before(uint32_t now_ms, uint32_t age_ms, float* weight_g,
+                                 uint32_t* at_ms) const {
+  int idx = 0;
+  for (int back = 1; back <= hist_n_; ++back) {  // newest first
+    idx = (hist_head_ - back + 2 * kHistCap) % kHistCap;
+    if (now_ms - hist_t_[idx] >= age_ms) break;
+  }
+  *weight_g = hist_w_[idx];
+  *at_ms = hist_t_[idx];
+}
+
 ShotDetector::Status ShotDetector::poll(uint32_t now_ms, float weight_g,
                                         bool connected) {
   Status st{};
@@ -64,11 +91,7 @@ ShotDetector::Status ShotDetector::poll(uint32_t now_ms, float weight_g,
   const int prev_idx = (hist_head_ - 1 + kHistCap) % kHistCap;
   const float w_prev = hist_n_ > 0 ? hist_w_[prev_idx] : weight_g;
   const uint32_t t_prev = hist_n_ > 0 ? hist_t_[prev_idx] : now_ms;
-  hist_t_[hist_head_] = now_ms;
-  hist_w_[hist_head_] = weight_g;
-  hist_head_ = (hist_head_ + 1) % kHistCap;
-  if (hist_n_ < kHistCap) ++hist_n_;
-  last_sample_ms_ = now_ms;
+  store(now_ms, weight_g);
 
   // The single-sample step heuristics (cup placed / cup pulled) only mean
   // anything between ADJACENT ~100ms samples. Across a tolerated blackout gap

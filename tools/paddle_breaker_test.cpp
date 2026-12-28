@@ -744,6 +744,86 @@ void test_manual_shot() {
       CHECK(net > 35.0f && net < 37.0f);
     }
   }
+  auto net_of = [](const Rig& r) { return r.scale.weight - r.bc.snapshot().start_weight_g; };
+  {
+    // The cup lands over several readings, the first of them light.
+    Rig r;
+    r.set(true, 3000);
+    r.feed(0.0f, 1000);
+    for (float w : {9.0f, 90.0f, 170.0f, 196.0f, 200.0f}) r.feed(w, 100);
+    r.feed(200.0f, 2000);
+    CHECK(net_of(r) > -0.5f && net_of(r) < 0.5f);
+  }
+  {
+    // A scale showing 3 g at the flip, tared after it.
+    Rig r;
+    r.scale.weight = 3.0f;
+    r.set(true, 1000);
+    r.feed(3.0f, 500);
+    r.feed(0.0f, 2000);
+    CHECK(net_of(r) > -0.5f && net_of(r) < 0.5f);
+  }
+  {
+    // Touches of every size, sudden or slow each way, leave the shot as it was.
+    for (float push : {2.0f, 5.0f, 8.0f, 12.0f, 18.0f, 30.0f, 80.0f}) {
+      for (float sign : {1.0f, -1.0f}) {
+        for (int ramp = 0; ramp < 4; ++ramp) {
+          for (uint32_t hold : {100u, 1000u}) {
+            Rig r;
+            r.scale.weight = 200.0f;
+            r.set(true, 100);
+            r.pour(200.0f, 2.0f, 10000);
+            r.feed(220.0f, 1000);
+            const float p = sign * push;
+            if (ramp & 1) r.feed(220.0f + p / 2, 100);
+            r.feed(220.0f + p, hold);
+            if (ramp & 2) r.feed(220.0f + p / 2, 100);
+            r.feed(220.0f, 2000);
+            // Exact when small; a cup-sized one may cost the drips around it.
+            const float slack = push < 15.0f ? 0.1f : 2.0f;
+            CHECK(net_of(r) > 20.0f - slack && net_of(r) < 20.1f);
+          }
+        }
+      }
+    }
+    // A cup lifted for a moment while it runs, and put back.
+    Rig r;
+    r.scale.weight = 200.0f;
+    r.set(true, 100);
+    r.pour(200.0f, 2.0f, 10000);
+    r.feed(0.0f, 300);
+    r.pour(220.5f, 2.0f, 3000);
+    CHECK(r.bc.snapshot().start_weight_g == 200.0f);
+  }
+  {
+    // Cup off right after the paddle, on a hinted stop: the held weight is short
+    // of its drips, so it teaches nothing.
+    Rig r;
+    r.scale.weight = 200.0f;
+    r.set(true, 100);
+    r.pour(200.0f, 2.0f, 17500);
+    CHECK(r.bc.snapshot().stop_hint);
+    r.pad.level = false;
+    r.feed(235.0f, 200);
+    r.feed(0.0f, 5000);
+    CHECK(r.phase() == ShotPhase::kReview);
+    CHECK(r.bc.snapshot().hint_overshoot_g == 2.0f);
+  }
+  {
+    // The settle ends even if the scale never comes to rest, or goes silent.
+    for (bool stall : {false, true}) {
+      Rig r;
+      r.scale.weight = 200.0f;
+      r.set(true, 100);
+      r.pour(200.0f, 2.0f, 18000);
+      r.pad.level = false;
+      r.feed(236.0f, 500);
+      r.feed(0.0f, 100);
+      if (stall) r.run(5500);
+      else for (int i = 0; i < 28; ++i) r.feed(i % 2 != 0 ? 0.0f : 50.0f, 200);
+      CHECK(r.phase() == ShotPhase::kReview);
+    }
+  }
   {
     // A stalled stream that resumes higher is espresso, not a cup.
     Rig r;

@@ -97,13 +97,17 @@ peripheral vision.
 <a id="dd-manual"></a>
 A wired Manual shot takes its baseline from the weight at the flip. People
 also flip first and then place the cup or tare, and lift the cup before the
-paddle is off. So a jump is never espresso: a rise of more than 5 g plus 5 g/s
-since the last reading, or any fall of more than 2 g, moves the baseline
-instead of the shot's net weight, until 600 ms pass without one
-(`hold_net_across_jumps`, `kJump*`). `baseline_set` is false meanwhile, so the
-UI holds the plot. The rule runs through the drip tail, and the review never
-freezes mid-jump. Cost: what drips in that half second is lost. Because the
-shot follows a tare, Home's Tare button stays live in it.
+paddle is off. So a jump is never espresso (`hold_net_across_jumps`,
+`kJump*`): a cup-sized change over the last 0.4 s (more than 15 g plus 5 g/s,
+either way), or a net weight below -2 g (a tare), holds the shot at its weight
+from before and
+moves the baseline instead, until 600 ms pass without a 2 g step. If the scale
+then reads as if nothing had happened (a cup lifted and put back) the
+old baseline stands and nothing is lost; otherwise what dripped in between is,
+and the shot teaches nothing. `baseline_set` is false meanwhile, so the UI
+holds the plot. The rule runs through the drip tail, where it may delay the
+freeze by 2 s at most. Because the shot follows a tare, Home's Tare button
+stays live in it.
 
 The detector runs under a Manual shot only for its samples and flow rate; the
 paddle alone ends the shot. A run under 8 s is discarded; a longer one that
@@ -117,12 +121,23 @@ up. With no scale at the flip there is only the timer, as before.
 
 Tried first: one baseline correction at the detector's first confirm. It
 missed a cup landing with the first drops, a shot stopped before the confirm,
-and the cup lifted before the paddle.
+and the cup lifted before the paddle. Then judging one reading against the
+last with a lower limit for falls: a light touch counted on the way up and
+not on the way down, and the first light reading of a landing cup stayed in.
+So smaller changes are not judged at all: a touch takes back on release what
+it added. Known limit: a cup lighter than 15 g put down after the flip and not
+tared counts as espresso.
 
 ### Evidence
 
 - The wired Manual shot, the mode rules and the discard gates are host-tested
   (`make test-paddle`); not yet confirmed on a machine.
+- Jump rule, 20,000 simulated Manual shots with random cups, tares and lifts
+  (2026-12-27, a throwaway host program, not a scale): no shot lost; with only
+  cup placing and taring the error was within 0.1 g for most and 2.7 g low at
+  the 5th percentile (a cup moved while espresso ran); with the cup lifted
+  early, 0.8 g low at the median. Pressing on the scale mid-shot with up to 60 g
+  could cost more (6 g at the 5th percentile, 25 g at worst).
 - Built 2026-07-21 on the 4.3C; the first test surfaced a hidden shot
   button, scan starvation while the Micra was Connecting, per-pulse beeps
   (dropped for one click), and a stuck warn fill after a flash cancel; all
