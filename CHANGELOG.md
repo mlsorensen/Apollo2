@@ -9,7 +9,7 @@ maps — plain ASCII plus `— – → … × ' "` — or they render as empty b
 Each version lists `### Features` first, then `### Fixes` (the device shows
 the headings as plain lines); leave out a list that would be empty.
 
-## Unreleased
+## v1.7.0
 
 ### Features
 - **Manual shots are full shots.** With a wired paddle and the scale connected, a Manual shot now has the graph, review and History. Timer, weight and graph start at the flip, and the pill flashes Stop as you near the target; you flip the paddle back.
