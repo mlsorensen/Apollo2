@@ -197,9 +197,9 @@ Without a scale, the MICRA card fills the screen as a single hero:
     it is a full shot — timer, weight and graph start at the flip, the pill
     flashes **Stop** as you near the target, and it goes to review and History
     when you flip the paddle back. The scale is not tared for you: the
-    weight counts from what was on it, and placing, taring or lifting the cup
-    during the shot doesn't change it. With the scale away a wired paddle still runs the timer. Without a wire nothing
-    is armed and the scale's own timer is shown.
+    weight counts from what was on it, so placing the cup after the flip is
+    fine. With the scale away a wired paddle still runs the timer. Without a
+    wire nothing is armed and the scale's own timer is shown.
   - While a finished shot is frozen for review the pill reads **Reset** —
     tap it to dismiss the review and return to live monitoring.
   - The pill is disabled while a shot is running or settling.
@@ -1128,9 +1128,10 @@ sections, and the one you pick stays until the next restart.
   SD‑card space. Each row shows the signed miss against
   target — `36.2/36g (+0.2)` — green within 2 g, amber beyond, and how the
   shot was run: a bolt for an **Auto** shot (the paddle harness stopped it at
-  weight) or an eye for a **Detect**ed one (inferred from the scale). Only
-  those two modes record — a fully manual shot has no armed start/stop, so
-  nothing is saved. Tap a shot for a full‑screen card with its
+  weight), an eye for a **Detect**ed one (inferred from the scale) or a dash
+  for a **Manual** one (you stopped it). A Manual shot is saved when the paddle
+  is wired and the scale is connected; without either there is no weight or no
+  start to record. Tap a shot for a full‑screen card with its
   result/target/diff, time, average flow, the brew ratio when the shot
   recorded a dose, and the weight + flow graph:
 

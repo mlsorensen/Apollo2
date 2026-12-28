@@ -24,8 +24,8 @@ function fmtWhen(unix) {
 }
 
 // How the shot was run. The stored mode is the whole story — the index's
-// `wired` column is redundant with it (see core/brew.h), and only armed modes
-// record at all, so "Manual" is what an old or hand-edited index carries.
+// `wired` column is redundant with it (see core/brew.h): Manual is recorded
+// only with a wired paddle.
 // Wording matches the device's ui::shot_mode_label / format_shot_mode_tag.
 const MODE_LABEL = { auto: 'Auto shot', detect: 'Detected', manual: 'Manual' };
 const MODE_TAG = { auto: 'Auto', detect: 'Detect', manual: 'Manual' };
