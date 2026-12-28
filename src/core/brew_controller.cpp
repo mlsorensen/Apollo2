@@ -585,7 +585,12 @@ bool BrewController::hold_net_across_jumps(uint32_t now_ms) {
       detector_.sample_before(now_ms, kJumpWindowMs, &ref_g, &ref_ms);
       const float d = w - ref_g;
       const float limit = kJumpG + kJumpGps * static_cast<float>(now_ms - ref_ms) / 1000.0f;
-      if (d > limit || d < -limit || w - start_g_ < -kJumpRestG) {
+      // A tare of any size: the reading snaps to zero. Espresso never falls, and
+      // on its way up from below zero it does not cover this in the window.
+      // The first reading after it may already hold a few drops.
+      const bool zeroed = w > -kPreTaredG && w < kJumpRestG &&
+                          (d < -kJumpRestG || d > limit - kJumpG + kPreTaredG);
+      if (d > limit || d < -limit || zeroed || w - start_g_ < -kJumpRestG) {
         const float held = ref_g - start_g_;
         logf("Brew: weight jumped %+.1f g -> shot held at %.1f g\n",
              static_cast<double>(d), static_cast<double>(held));
@@ -606,7 +611,10 @@ bool BrewController::hold_net_across_jumps(uint32_t now_ms) {
         const float net = w - settle_mark_g_;  // as if nothing had happened
         float flow_s = static_cast<float>(now_ms - settle_mark_ms_) / 1000.0f;
         if (flow_s > kJumpMaxFlowS) flow_s = kJumpMaxFlowS;
-        if (net >= held - kJumpRestG &&
+        // Resting near zero with a baseline that was not: a tare, whatever fits.
+        const bool tared = (settle_mark_g_ > kJumpRestG || settle_mark_g_ < -kJumpRestG) &&
+                           w > -kPreTaredG && w < kStaleZeroMaxG;
+        if (!tared && net >= held - kJumpRestG &&
             net <= held + 1.0f + kJumpGps * flow_s) {
           start_g_ = settle_mark_g_;
         } else {

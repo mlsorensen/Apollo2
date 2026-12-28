@@ -336,7 +336,8 @@ class BrewController : public IBrewController {
   static constexpr float kMinShotG = 5.0f;
   // Wired Manual, a cup being moved (hold_net_across_jumps): a change over the
   // last kJumpWindowMs of more than kJumpG plus kJumpGps times that span, or a
-  // net weight below -kJumpRestG (a tare). Anything smaller is left to the scale:
+  // tare (a snap to zero from more than kJumpRestG away, or a net weight below
+  // -kJumpRestG). Anything smaller is left to the scale:
   // a touch takes back on release what it added. The hold ends after
   // kJumpSettleMs without a step of kJumpRestG.
   static constexpr uint32_t kJumpWindowMs = 400;

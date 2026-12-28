@@ -764,6 +764,34 @@ void test_manual_shot() {
     CHECK(net_of(r) > -0.5f && net_of(r) < 0.5f);
   }
   {
+    // One tare, whatever the scale showed and however little had landed.
+    for (float at : {-30.0f, -14.0f, -8.0f, -5.0f, -3.0f, 3.0f, 8.0f, 14.0f, 30.0f}) {
+      Rig r;
+      r.scale.weight = at;
+      r.set(true, 1000);
+      r.feed(at, 1000);
+      r.feed(0.0f, 1000);
+      CHECK(net_of(r) > -0.5f && net_of(r) < 0.5f);
+      r.pour(0.0f, 2.0f, 10000);
+      CHECK(net_of(r) > 19.0f && net_of(r) < 20.1f);
+    }
+    // (Under ~3 g a tare looks like a touch let go: that much is lost.)
+    for (float ms : {2500.0f, 5000.0f, 7000.0f, 9000.0f}) {
+      Rig r;  // pre-tared cup, tared again with espresso in it
+      r.set(true, 100);
+      r.pour(0.0f, 2.0f, static_cast<uint32_t>(ms));
+      r.feed(0.0f, 100);
+      r.pour(0.0f, 2.0f, 5000);
+      const float want = 2.0f * ms / 1000.0f + 10.0f;
+      CHECK(net_of(r) > want - 2.5f && net_of(r) < want + 0.1f);  // ~1 s of 2 g/s
+    }
+    Rig r;  // untared and below zero: espresso crossing zero is no tare
+    r.scale.weight = -10.0f;
+    r.set(true, 100);
+    r.pour(-10.0f, 4.0f, 6000);
+    CHECK(r.bc.snapshot().start_weight_g == -10.0f);
+  }
+  {
     // Touches of every size, sudden or slow each way, leave the shot as it was.
     for (float push : {2.0f, 5.0f, 8.0f, 12.0f, 18.0f, 30.0f, 80.0f}) {
       for (float sign : {1.0f, -1.0f}) {
