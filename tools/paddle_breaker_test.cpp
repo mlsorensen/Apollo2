@@ -628,7 +628,9 @@ void test_manual_shot() {
     CHECK(r.phase() == ShotPhase::kBrewing);
     r.pad.level = false;
     r.feed(1.0f, 500);
-    CHECK(r.phase() == ShotPhase::kIdle && r.bc.snapshot().shot_ms == 0);
+    // Long enough to be a pull beside the scale: not tracked, its time stays.
+    CHECK(r.phase() == ShotPhase::kIdle);
+    CHECK(r.bc.snapshot().shot_ms > 14500);
   }
   {
     // Scale away: never refused, timed, no phases, the time holds after.
@@ -675,6 +677,112 @@ void test_manual_shot() {
     CHECK(r.bc.snapshot().shot_ms == ms);
     r.set(false, 200);
     CHECK(!r.pad.driven && r.phase() == ShotPhase::kReview);
+  }
+  {
+    // The cup lands half a second before the first drops.
+    Rig r;
+    r.set(true, 7000);
+    r.feed(200.0f, 500);
+    r.pour(200.0f, 2.0f, 15000);
+    const float net = r.scale.weight - r.bc.snapshot().start_weight_g;
+    CHECK(net > 28.0f && net < 31.0f);
+    CHECK(!r.bc.snapshot().stop_hint);
+  }
+  {
+    // A cup placed late under a shot that only drips is not a 200 g shot...
+    Rig r;
+    r.set(true, 2000);
+    r.feed(200.0f, 10000);
+    r.pad.level = false;
+    r.feed(200.5f, 500);
+    CHECK(r.phase() == ShotPhase::kIdle);
+  }
+  {
+    // ...and a cup tared after the flip does not hide a real one, in steps or
+    // with espresso already running.
+    Rig r;
+    r.scale.weight = 200.0f;
+    r.set(true, 3000);
+    r.pour(200.0f, 2.0f, 4000);  // 8 g
+    r.feed(90.0f, 100);
+    r.feed(0.0f, 600);
+    r.pour(0.0f, 2.0f, 5000);    // 10 more
+    const float net = r.scale.weight - r.bc.snapshot().start_weight_g;
+    CHECK(net > 16.5f && net < 18.5f);
+    r.pad.level = false;
+    r.feed(10.0f, 4000);
+    CHECK(r.phase() == ShotPhase::kReview);
+  }
+  {
+    // The cup comes off before the paddle: the shot keeps its weight.
+    for (uint32_t gap : {100u, 300u, 2000u}) {
+      Rig r;
+      r.scale.weight = 200.0f;
+      r.set(true, 100);
+      r.pour(200.0f, 2.0f, 18000);
+      r.feed(80.0f, 100);
+      r.feed(0.0f, gap);
+      r.pad.level = false;
+      r.feed(0.0f, 5000);
+      CHECK(r.phase() == ShotPhase::kReview);
+      const float net = r.scale.weight - r.bc.snapshot().start_weight_g;
+      CHECK(net > 35.0f && net < 37.0f);
+    }
+    // The same inside the drip tail, just before the freeze would come.
+    for (uint32_t gap = 200; gap <= 2800; gap += 100) {
+      Rig r;
+      r.scale.weight = 200.0f;
+      r.set(true, 100);
+      r.pour(200.0f, 2.0f, 18000);
+      r.pad.level = false;
+      r.feed(236.0f, gap);
+      if (r.phase() != ShotPhase::kSettling) continue;
+      r.feed(80.0f, 100);
+      r.feed(0.0f, 4500);
+      CHECK(r.phase() == ShotPhase::kReview);
+      const float net = r.scale.weight - r.bc.snapshot().start_weight_g;
+      CHECK(net > 35.0f && net < 37.0f);
+    }
+  }
+  {
+    // A stalled stream that resumes higher is espresso, not a cup.
+    Rig r;
+    r.set(true, 100);
+    r.pour(0.0f, 2.0f, 5000);
+    r.run(3500);
+    r.pour(17.0f, 2.0f, 3000);
+    CHECK(r.bc.snapshot().start_weight_g == 0.0f);
+  }
+  {
+    // Back on in the drip tail with auto-flush set: the flush stays out of it.
+    Rig r(ShotMode::kManual, 3);
+    r.scale.weight = 200.0f;
+    r.set(true, 100);
+    r.pour(200.0f, 2.0f, 15000);
+    r.pad.level = false;
+    r.feed(230.0f, 300);
+    r.pad.level = true;
+    r.feed(230.0f, 4000);
+    CHECK(r.phase() == ShotPhase::kReview);
+    r.feed(0.0f, 12000);
+    CHECK(r.pad.driven && !r.bc.snapshot().flush_running);
+    r.set(false, 200);
+    CHECK(!r.pad.driven);
+  }
+  {
+    // The paddle left on: the shot closes at two minutes, the line stays.
+    Rig r;
+    r.set(true, 100);
+    r.pour(0.0f, 2.0f, 18000);
+    r.feed(36.0f, 101000);
+    CHECK(r.phase() == ShotPhase::kBrewing);
+    r.feed(36.0f, 6000);
+    CHECK(r.phase() == ShotPhase::kReview && r.pad.driven);
+    CHECK(r.bc.snapshot().hint_overshoot_g == 2.0f);
+    Rig e;  // and with nothing in the cup
+    e.set(true, 125000);
+    CHECK(e.phase() == ShotPhase::kIdle && e.pad.driven);
+    CHECK(e.bc.snapshot().shot_ms > 120000);
   }
   {
     // The auto-flush follows a tracked Manual shot once the cup comes off.

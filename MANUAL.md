@@ -196,9 +196,9 @@ Without a scale, the MICRA card fills the screen as a single hero:
   - **Manual**: you stop the shot. With a wired paddle and the scale connected
     it is a full shot — timer, weight and graph start at the flip, the pill
     flashes **Stop** as you near the target, and it goes to review and History
-    when you flip the paddle back. The scale is not tared: the weight counts
-    from what was on it, so a cup placed or tared after the flip is fine. With
-    the scale away a wired paddle still runs the timer. Without a wire nothing
+    when you flip the paddle back. The scale is not tared for you: the
+    weight counts from what was on it, and placing, taring or lifting the cup
+    during the shot doesn't change it. With the scale away a wired paddle still runs the timer. Without a wire nothing
     is armed and the scale's own timer is shown.
   - While a finished shot is frozen for review the pill reads **Reset** —
     tap it to dismiss the review and return to live monitoring.
@@ -209,7 +209,8 @@ Without a scale, the MICRA card fills the screen as a single hero:
   save the scale's battery.
 - Like the shot‑mode pill, **Tare** and **Disconnect** are disabled while a
   shot is running or settling — either would disturb the weight the stop math
-  runs on. They re‑enable the moment the shot is over, however it ends.
+  runs on. They re‑enable the moment the shot is over, however it ends. (In a
+  Manual shot with a wired paddle **Tare** stays available.)
 
 ### BENCH card (when a bench scale is paired)
 
@@ -346,7 +347,10 @@ Plots the live flow rate (or weight) from the scale.
 - A run shorter than **8 seconds** never becomes a "shot" — it's treated as a
   flush/rinse and discarded silently, and a dose you had recorded stays for
   the real shot. Shot detect and Manual additionally require a few grams of
-  net gain.
+  net gain. A longer Manual run that put nothing on the scale keeps its time
+  on screen but isn't saved.
+- A **Manual** shot is closed after 2 minutes if the paddle is still on. The
+  machine is not touched.
 - **Auto shot and Shot detect refuse to start without the scale; Manual never does.** Flipping
   the paddle while the scale isn't connected leaves the machine off and pops a
   message — connect the scale (or wake it) or switch to **Manual** mode. This

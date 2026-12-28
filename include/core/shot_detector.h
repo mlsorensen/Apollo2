@@ -57,6 +57,11 @@ class ShotDetector {
   // stop-early hint uses it to lead the target by the user's reaction time.
   float current_flow_gps() const { return last_flow_gps_; }
 
+  // The newest stored sample, for a caller that judges steps itself.
+  bool has_sample() const { return hist_n_ > 0; }
+  float last_weight_g() const { return hist_w_[(hist_head_ - 1 + kHistCap) % kHistCap]; }
+  uint32_t last_sample_ms() const { return last_sample_ms_; }
+
  private:
   enum class State : uint8_t { kIdle, kCandidate, kActive };
 

@@ -2317,9 +2317,10 @@ void App::toggle_power() {
 }
 
 void App::tare_scale() {
-  // Refused mid-shot: covers the tap that lands between a shot starting and
-  // the next refresh visibly disabling the button.
-  if (brew_ != nullptr && core::shot_in_flight(brew_->snapshot())) return;
+  // Refused mid-shot (not in a wired Manual one, see tare_allowed): covers the
+  // tap that lands between a shot starting and the next refresh visibly
+  // disabling the button.
+  if (brew_ != nullptr && !core::tare_allowed(brew_->snapshot())) return;
   if (scale_ != nullptr) scale_->tare();
 }
 
@@ -3524,9 +3525,9 @@ void App::pump_scale_chart() {
       }
       if (core::shot_untared(bsnap))
         last_weight_g_ = -10000.0f;  // force the readout onto the net convention
-    } else if (bsnap.paddle_wired && bsnap.phase == core::ShotPhase::kBrewing &&
+    } else if (bsnap.paddle_wired && core::shot_in_flight(bsnap) &&
                home_.flow_shot_plot && home_.shot_baseline_g != core::shot_tare_g(bsnap)) {
-      // A Manual shot whose cup landed (or was tared) after the flip.
+      // A cup placed, lifted or tared during a Manual shot.
       ui::rebase_shot_plot(home_, core::shot_tare_g(bsnap));
       last_weight_g_ = -10000.0f;
     } else if (home_.flow_shot_plot && bsnap.phase == core::ShotPhase::kIdle) {
@@ -3593,7 +3594,7 @@ void App::pump_scale_chart() {
     // Hold until the post-tare baseline is confirmed (the tare window's readings
     // are garbage — usually a ~200ms blink now); freeze during review. kSettling
     // keeps ticking so the drip tail settles to zero on-screen.
-    if (bsnap.phase == core::ShotPhase::kBrewing && !bsnap.baseline_set) {
+    if (core::shot_in_flight(bsnap) && !bsnap.baseline_set) {
       graph_frozen = true;
     } else if (bsnap.phase == core::ShotPhase::kReview) {
       graph_frozen = true;

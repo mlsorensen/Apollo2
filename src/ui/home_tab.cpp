@@ -2233,14 +2233,14 @@ void update_home(HomeWidgets& w, const core::MachineSnapshot& state,
   // In-card scale actions: the connect toggle mirrors the link switch (accent =
   // "will connect/wake"); Tare needs a live link. Both lock out while a shot
   // is in flight — a mid-shot tare would shift the baseline the stop math runs
-  // on, and a deliberate disconnect would blind it (an inadvertent drop is
+  // on (a wired Manual shot follows it, so Tare stays there), and a deliberate disconnect would blind it (an inadvertent drop is
   // already survived by core's blind grace, and reconnecting is automatic, so
   // neither button is needed mid-shot). Recomputed from the live snapshot on
   // every refresh, never latched: however a shot ends — target, paddle cut, or
   // a scale blackout aborting it in core — the buttons free up on the next tick.
   const bool shot = core::shot_in_flight(brew);
   if (w.tare_btn != nullptr) {
-    if (scale.connected && !shot)
+    if (scale.connected && core::tare_allowed(brew))
       lv_obj_remove_state(w.tare_btn, LV_STATE_DISABLED);
     else
       lv_obj_add_state(w.tare_btn, LV_STATE_DISABLED);
@@ -3015,26 +3015,24 @@ void shot_plot_tick(HomeWidgets& w, const core::ScaleSnapshot& scale,
 
 void rebase_shot_plot(HomeWidgets& w, float baseline_g) {
   if (!w.flow_shot_plot || w.flow_canvas == nullptr) return;
-  // Keep the unbroken run of samples up to now: what lies before the last jump
-  // was weighed without the cup, or before the tare.
-  constexpr float kJumpG = 5.0f;  // kStepAbortG's spirit: not flow at 10 Hz
-  int kept = w.shot_n > 0 ? 1 : 0;
-  while (kept < w.shot_n) {
-    const float d = w.shot_weights[shot_sample_idx(w, w.shot_n - kept)] -
-                    w.shot_weights[shot_sample_idx(w, w.shot_n - kept - 1)];
-    if (d > kJumpG || d < -kJumpG) break;
-    ++kept;
-  }
-  w.shot_n = kept;  // the head stays: the kept samples are the newest
-  const float delta = w.shot_baseline_g - baseline_g;
-  for (int i = 0; i < w.shot_n; ++i) w.shot_weights[shot_sample_idx(w, i)] += delta;
   w.shot_baseline_g = baseline_g;
-  // Re-fit the Y axis from scratch (the jump had blown it up) and repaint.
-  w.shot_si = 0;
-  w.shot_x_painted = -1;
-  w.flow_ymax = flow_default_max(w.flow_mode);
+  reset_flow_history(w);  // no rate across the jump
+  // The stored samples are right: the plot is held during a jump. Only a reading
+  // that arrived between the controller's look and ours can be off; drop it.
+  constexpr float kJumpG = 5.0f;
+  bool dropped = false;
+  while (w.shot_n >= 2) {
+    const float d = w.shot_weights[shot_sample_idx(w, w.shot_n - 1)] -
+                    w.shot_weights[shot_sample_idx(w, w.shot_n - 2)];
+    if (d <= kJumpG && d >= -kJumpG) break;
+    w.shot_head = (w.shot_head - 1 + ui::HomeWidgets::kShotCap) % ui::HomeWidgets::kShotCap;
+    --w.shot_n;
+    dropped = true;
+  }
+  if (!dropped) return;
+  w.flow_ymax = flow_default_max(w.flow_mode);  // it had grown to the bad one
   set_flow_ylabels(w);
-  shot_plot_redraw_full(w, shot_display_time(w));
+  w.shot_x_painted = -1;  // the next tick repaints in full
 }
 
 void finish_shot_plot(HomeWidgets& w) {

@@ -451,9 +451,8 @@ void reset_flow_history(HomeWidgets& w);
 // Enter/leave the shot plot (dynamic X — see the kShot* fields). begin clears
 // the plot and starts collecting; end returns the canvas to the live sweep.
 void begin_shot_plot(HomeWidgets& w, float baseline_g = 0.0f);
-// The running shot's baseline moved (a cup was placed or the scale tared after
-// the flip of a Manual shot): put the stored samples on the new one, drop those
-// from before the jump, and repaint.
+// The running shot's baseline moved (a cup placed, lifted or tared during a
+// Manual shot): samples from here on count from the new one, the rate restarts.
 void rebase_shot_plot(HomeWidgets& w, float baseline_g);
 void end_shot_plot(HomeWidgets& w);
 

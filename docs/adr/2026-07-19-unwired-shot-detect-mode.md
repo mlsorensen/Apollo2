@@ -96,18 +96,28 @@ peripheral vision.
 
 <a id="dd-manual"></a>
 A wired Manual shot takes its baseline from the weight at the flip. People
-also flip first and then place the cup or tare, which Shot detect tolerated
-because its baseline is the flow onset; so the detector still runs in a
-Manual shot, for two things only. Its first confirm replaces the baseline
-when the two differ by 5 g or more (`kManualRebaseG`; the UI drops the
-plotted samples from before the jump), and the stop hint waits for that
-confirm, or a cup landing would read as a finished shot. Its end and abort
-events are ignored: only the paddle ends the shot. A run under 8 s or under
-5 g net is discarded. An ON edge in review dismisses it and starts the next
-shot; one inside the drip tail runs the machine and leaves the finished
-shot's time alone. A scale lost for more than 4 s ends the tracking, and the
-timer runs on to the paddle. With no scale at the flip there is only the
-timer, as before.
+also flip first and then place the cup or tare, and lift the cup before the
+paddle is off. So a jump is never espresso: a rise of more than 5 g plus 5 g/s
+since the last reading, or any fall of more than 2 g, moves the baseline
+instead of the shot's net weight, until 600 ms pass without one
+(`hold_net_across_jumps`, `kJump*`). `baseline_set` is false meanwhile, so the
+UI holds the plot. The rule runs through the drip tail, and the review never
+freezes mid-jump. Cost: what drips in that half second is lost. Because the
+shot follows a tare, Home's Tare button stays live in it.
+
+The detector runs under a Manual shot only for its samples and flow rate; the
+paddle alone ends the shot. A run under 8 s is discarded; a longer one that
+gained under 5 g is not tracked but keeps its time (a cup beside the scale).
+An ON edge in review starts the next shot; one inside the drip tail runs the
+machine, leaves the finished shot's time alone and keeps the auto-flush from
+arming. A scale lost for more than 4 s ends the tracking and the timer runs on
+to the paddle. A paddle still on at 120 s ends the tracking too
+(`kManualTrackLimitMs`): a shot in flight keeps the screen awake and the scale
+up. With no scale at the flip there is only the timer, as before.
+
+Tried first: one baseline correction at the detector's first confirm. It
+missed a cup landing with the first drops, a shot stopped before the confirm,
+and the cup lifted before the paddle.
 
 ### Evidence
 

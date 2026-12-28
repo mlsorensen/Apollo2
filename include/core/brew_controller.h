@@ -108,10 +108,19 @@ class BrewController : public IBrewController {
   }
   bool scale_known() const { return !scale_known_ || scale_known_(); }
   void poll_wired(uint32_t now_ms);    // paddle edges -> shot phases (kAuto, kManual)
-  void poll_manual_shot(uint32_t now_ms);  // a tracked kManual shot while it runs
+  void poll_manual_shot(uint32_t now_ms, bool fresh);  // a tracked kManual shot while it runs
+  // A tracked wired Manual shot is running or dripping out.
+  bool manual_in_flight() const {
+    return relay() && eff_mode() == ShotMode::kManual &&
+           (phase_ == ShotPhase::kBrewing || phase_ == ShotPhase::kSettling);
+  }
+  // Keep the Manual shot's net weight unbroken across jumps (cup on, cup off,
+  // tare). Returns true when a fresh reading was judged.
+  bool hold_net_across_jumps(uint32_t now_ms);
   void discard_run();                  // not a shot after all: kIdle, timer cleared
   // The "stop now" hint of a shot the person stops (kManual wired, kDetect).
-  void poll_stop_hint(const ScaleSnapshot& s);
+  void poll_stop_hint(const ScaleSnapshot& s);   // one vote per scale update
+  void vote_stop_hint(const ScaleSnapshot& s);
   void poll_unwired(uint32_t now_ms);  // detector-driven phases (+ pass-through relay)
   void poll_flush(uint32_t now_ms);    // post-shot auto-flush (cup-off -> run the group)
   void cancel_flush();                 // any flush state -> idle, line opened if it was running
@@ -154,7 +163,7 @@ class BrewController : public IBrewController {
   IScale& scale_;
   ShotTimer timer_;
   ShotDetector detector_;  // unwired mode's start/stop source; in a wired
-                           // Manual shot only the flow rate and the baseline
+                           // Manual shot only the flow rate and last sample
   std::function<bool()> standby_;  // machine known-in-standby (see setter)
   std::function<bool()> scale_known_;  // a scale is paired (see setter)
   std::function<void(float)> persist_target_;
@@ -175,8 +184,6 @@ class BrewController : public IBrewController {
                                // line until the user says the harness is wired)
   bool stop_hint_ = false;    // manual-stop point reached (see BrewSnapshot)
   uint8_t stop_hint_over_ = 0;   // consecutive scale updates past the hint threshold
-  bool flow_seen_ = false;       // wired Manual: the detector has confirmed THIS
-                                 // shot's flow (baseline final, hint allowed)
   uint32_t stop_hint_seq_ = 0;   // last scale update judged (one vote per notify)
   bool paddle_on_ = false;    // last ACCEPTED level (edge detection)
   bool sensed_once_ = false;  // no edge until the first stable read (boot safety)
@@ -236,7 +243,7 @@ class BrewController : public IBrewController {
   // command so a dropped tare can't fake progress ("confirm starting weight").
   float start_g_ = 0.0f;
   bool baseline_set_ = false;
-  uint32_t baseline_at_ms_ = 0;
+  uint32_t baseline_at_ms_ = 0;  // Manual: when a jump counts as settled
   // The Auto shot's baseline was replaced by the scale's own zero mid-shot
   // (stale-baseline rule in poll_wired): such a shot never teaches (1 B).
   bool rebased_ = false;
@@ -325,10 +332,16 @@ class BrewController : public IBrewController {
   // Extra gate where the person stops the shot (kDetect, wired kManual): a run
   // that gained less than this is a splash, a bump or a flush, not espresso.
   static constexpr float kMinShotG = 5.0f;
-  // Wired Manual: the detector's flow-onset baseline replaces the weight at the
-  // flip when they differ by this much — a cup was placed, or the scale was
-  // tared, between the flip and the first drops.
-  static constexpr float kManualRebaseG = 5.0f;
+  // Wired Manual, what cannot be espresso between two readings: a rise of more
+  // than kJumpUpG plus kJumpUpGps over the time between them, or any fall of
+  // more than kJumpDownG. The scale then gets kJumpSettleMs to come to rest.
+  static constexpr float kJumpUpG = 5.0f;
+  static constexpr float kJumpUpGps = 5.0f;
+  static constexpr float kJumpDownG = 2.0f;
+  static constexpr uint32_t kJumpSettleMs = 600;
+  // Wired Manual: a paddle still on after this long was left on (the machine
+  // ends a brew by itself around 60 s). The tracking ends; the line stays.
+  static constexpr uint32_t kManualTrackLimitMs = 120000;
   // Stop-early hint (person-stopped shots): fire the "flip the paddle now" signal this much
   // BEFORE the auto-stop point, in grams of current flow — the user's reaction
   // time stands in for the relay's instant cut.

@@ -31,12 +31,15 @@ void BrewController::poll(uint32_t now_ms) {
     poll_unwired(now_ms);
   }
 
+  // (The drip tail of a Manual shot keeps following jumps too, in poll_wired: a
+  // cup lifted early must not become the shot's final weight.)
   // --- Settle: keep the graph live for the drip tail, then freeze into review.
   if (phase_ == ShotPhase::kSettling) {
     const ScaleSnapshot s = scale_.snapshot();
     if (!s.connected) {
       phase_ = ShotPhase::kIdle;  // scale gone -> nothing left to review
-    } else if (settled(now_ms, s) || reached(now_ms, settle_until_ms_)) {
+    } else if ((settled(now_ms, s) || reached(now_ms, settle_until_ms_)) &&
+               (baseline_set_ || !manual_in_flight())) {  // never freeze mid-jump
       // Overshoot learning (apollo-style): the stop happened overshoot early;
       // the drips have now settled, so the miss vs target is exactly the error
       // in that estimate. Only TARGET-TRIGGERED stops teach — a stop the user
@@ -64,8 +67,9 @@ void BrewController::poll(uint32_t now_ms) {
       review_until_ms_ = now_ms + static_cast<uint32_t>(review_hold_s_) * 1000u;
       // Arm the auto-flush on a real shot's freeze: the settled weight is the
       // reference the cup-off drop is judged against. Any mode with the relay
-      // qualifies.
-      if (flush_s_ > 0 && relay()) {
+      // qualifies. Not while the line is held: the user flipped back on during
+      // the drip tail and is running the machine.
+      if (flush_s_ > 0 && relay() && !driving_) {
         flush_state_ = FlushState::kArmed;
         flush_ref_g_ = s.weight_g;
         flush_armed_ms_ = now_ms;
@@ -341,6 +345,11 @@ int BrewController::sense_paddle_edge(uint32_t now_ms) {
 }
 
 void BrewController::poll_wired(uint32_t now_ms) {
+  // Before the edge: an OFF is judged on the weight as it stands.
+  bool fresh = false;
+  if (manual_in_flight()) fresh = hold_net_across_jumps(now_ms);
+  else detector_.reset();
+
   // --- Paddle relay: edge-triggered, unconditional (the user is in charge).
   {
     const int edge = sense_paddle_edge(now_ms);
@@ -392,11 +401,12 @@ void BrewController::poll_wired(uint32_t now_ms) {
             auto_stopped_ = false;
             blind_since_ms_ = 0;
             rebased_ = false;
-            flow_seen_ = false;
             stop_hint_ = false;
             hint_fired_ = false;  // per-shot: only THIS shot's hint may teach
             stop_hint_over_ = 0;
             stop_hint_seq_ = s0.seq;
+            detector_.reset();
+            detector_.poll(now_ms, s0.weight_g, true);  // the first jump is judged from here
             start_g_ = s0.weight_g;
             baseline_set_ = true;
             logf("Brew: manual shot tracked (baseline %.1f g)\n",
@@ -438,9 +448,13 @@ void BrewController::poll_wired(uint32_t now_ms) {
         if (phase_ == ShotPhase::kBrewing) {  // manual cut -> settle
           const ScaleSnapshot s = scale_.snapshot();
           if (manual && s.connected && s.weight_g - start_g_ < kMinShotG) {
-            logf("Brew: manual run under %.0f g -> discarded (flush?)\n",
+            // Nothing landed on the scale: a flush, or a shot into a cup that
+            // stands beside it. A long one keeps its time on screen.
+            logf("Brew: manual run under %.0f g -> not a tracked shot\n",
                  static_cast<double>(kMinShotG));
-            discard_run();
+            if (timer_.elapsed_ms(now_ms) < kMinShotMs) timer_.reset();
+            phase_ = ShotPhase::kIdle;
+            stop_hint_ = false;
           } else {
             end_shot(now_ms, now_ms);
           }
@@ -451,10 +465,9 @@ void BrewController::poll_wired(uint32_t now_ms) {
 
   // --- Tracked Manual shot: the person stops it.
   if (phase_ == ShotPhase::kBrewing && eff_mode() == ShotMode::kManual) {
-    poll_manual_shot(now_ms);
+    poll_manual_shot(now_ms, fresh);
     return;
   }
-  detector_.reset();  // nothing to watch: Auto's math runs on the raw weight
 
   // --- Automated shot: baseline then stop-at-target.
   // Time limit first, whatever the scale says: the machine ends a brew on its
@@ -547,14 +560,45 @@ void BrewController::poll_wired(uint32_t now_ms) {
   }
 }
 
-// A wired Manual shot with the scale connected. The paddle says when it starts
-// and ends; the weight stream only tells the person when to stop.
-void BrewController::poll_manual_shot(uint32_t now_ms) {
+// People flip first and then put the cup down or tare, and lift the cup before
+// the paddle is off. None of it is espresso: across a jump the shot's net weight
+// stands still and the baseline takes the difference, until the reading has been
+// free of jumps for kJumpSettleMs (baseline_set_ is false meanwhile, so the UI
+// holds the plot). What drips during that half second is lost.
+//
+// The detector only keeps the samples here (and the flow rate the stop hint
+// leads by); its events are ignored, the paddle alone ends the shot.
+bool BrewController::hold_net_across_jumps(uint32_t now_ms) {
   const ScaleSnapshot s = scale_.snapshot();
-  // The detector does not decide anything about the shot's life here (its end
-  // and abort events are ignored). It supplies the flow rate the hint leads by
-  // and, once, the baseline at flow onset.
-  const ShotDetector::Status st = detector_.poll(now_ms, s.weight_g, s.connected);
+  // One look per scale update: a stalled stream must not read as a jump later.
+  if (!s.connected || s.seq == stop_hint_seq_) return false;
+  stop_hint_seq_ = s.seq;
+  if (detector_.has_sample()) {
+    const float d = s.weight_g - detector_.last_weight_g();
+    const float dt_s = static_cast<float>(now_ms - detector_.last_sample_ms()) / 1000.0f;
+    if (d > kJumpUpG + kJumpUpGps * dt_s || d < -kJumpDownG) {
+      if (baseline_set_)
+        logf("Brew: weight jumped %+.1f g -> shot held at %.1f g\n", static_cast<double>(d),
+             static_cast<double>(detector_.last_weight_g() - start_g_));
+      baseline_set_ = false;
+      baseline_at_ms_ = now_ms + kJumpSettleMs;
+    }
+    if (!baseline_set_) {
+      start_g_ += d;
+      if (reached(now_ms, baseline_at_ms_)) baseline_set_ = true;
+      detector_.reset();  // the flow rate restarts on this side of the jump
+    }
+  }
+  detector_.poll(now_ms, s.weight_g, true);
+  // Its end event empties the history: keep the last sample to judge from.
+  if (!detector_.has_sample()) detector_.poll(now_ms, s.weight_g, true);
+  return true;
+}
+
+// A wired Manual shot with the scale connected. The paddle says when it starts
+// and ends; the weight only tells the person when to stop.
+void BrewController::poll_manual_shot(uint32_t now_ms, bool fresh) {
+  const ScaleSnapshot s = scale_.snapshot();
   if (!s.connected) {
     // Same grace as Auto shot for a radio blip. After it the shot is no longer
     // tracked, but the person is still timing it: the timer runs on until the
@@ -571,20 +615,22 @@ void BrewController::poll_manual_shot(uint32_t now_ms) {
     return;
   }
   blind_since_ms_ = 0;
-  if (!flow_seen_ && st.event == ShotDetector::Event::kStarted) {
-    flow_seen_ = true;
-    const float d = st.start_weight_g - start_g_;
-    if (d >= kManualRebaseG || d <= -kManualRebaseG) {
-      // People flip first, then put the cup down or tare: the preinfusion
-      // leaves time for it. Everything before the first drops is not espresso.
-      logf("Brew: cup or tare after the flip -> baseline %.1f g (was %.1f g)\n",
-           static_cast<double>(st.start_weight_g), static_cast<double>(start_g_));
-      start_g_ = st.start_weight_g;
+  if (timer_.elapsed_ms(now_ms) >= kManualTrackLimitMs) {
+    // The paddle was left on. A shot in flight keeps the screen awake and the
+    // scale up, so it cannot stay open; the line is the user's and stays.
+    logf("Brew: manual shot open for %us -> tracking ended\n",
+         static_cast<unsigned>(kManualTrackLimitMs / 1000u));
+    hint_fired_ = false;  // nobody answered the hint: it teaches nothing
+    if (s.weight_g - start_g_ >= kMinShotG) {
+      timer_.stop(now_ms);
+      end_shot(now_ms, now_ms);
+    } else {
+      phase_ = ShotPhase::kIdle;  // the timer runs on
+      stop_hint_ = false;
     }
+    return;
   }
-  // Not before the flow is confirmed: a cup landing on the scale would read as
-  // a shot far over its target.
-  if (flow_seen_) poll_stop_hint(s);
+  if (fresh && baseline_set_) vote_stop_hint(s);
 }
 
 void BrewController::poll_unwired(uint32_t now_ms) {
@@ -701,8 +747,13 @@ void BrewController::poll_unwired(uint32_t now_ms) {
 // glitched notify (or a cup nudge) would otherwise both fire the signal early
 // and burn the shot's only chance at it.
 void BrewController::poll_stop_hint(const ScaleSnapshot& s) {
-  if (!stop_hint_ && s.connected && s.seq != stop_hint_seq_) {
-    stop_hint_seq_ = s.seq;
+  if (!s.connected || s.seq == stop_hint_seq_) return;
+  stop_hint_seq_ = s.seq;
+  vote_stop_hint(s);
+}
+
+void BrewController::vote_stop_hint(const ScaleSnapshot& s) {
+  if (!stop_hint_) {
     const bool over = s.weight_g - start_g_ >=
                       target_g_ - hint_overshoot_g_ -
                           detector_.current_flow_gps() * kStopHintLeadS;

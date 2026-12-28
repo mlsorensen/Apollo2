@@ -113,14 +113,15 @@ struct BrewSnapshot {
   ShotPhase phase;        // shot lifecycle (see above)
   ShotMode mode;          // EFFECTIVE start/stop mode (kAuto only when wired)
   uint32_t shot_ms;       // ESP-timed shot duration; holds after stop
-  bool  baseline_set;     // starting weight confirmed post-tare (kBrewing only;
+  bool  baseline_set;     // starting weight confirmed post-tare, or (kManual)
+                          // no jump in progress (kBrewing and kSettling only;
                           // the UI re-clears the graph here to shed the
                           // cup-placement spike + its inflated Y axis)
   float start_weight_g;   // shot baseline weight. ~0 in kAuto (post-tare);
                           // otherwise untared (see shot_untared) — the UI
                           // subtracts it so the plot shows shot grams. In a
-                          // wired kManual shot it can move once, when the flow
-                          // starts (cup placed or tared after the flip)
+                          // wired kManual shot it moves with a cup placed,
+                          // lifted or tared, so the net weight does not
   float target_weight_g;  // stop target (kAuto), else what stop_hint aims at
   float overshoot_g;      // current learned drip/lag compensation (the relay's)
   float hint_overshoot_g; // the same for the stop hint (reaction time
@@ -207,6 +208,12 @@ inline bool shot_untared(const BrewSnapshot& b) {
   return !b.paddle_wired || b.mode == ShotMode::kManual;
 }
 
+// The scale may be tared right now. An Auto or detected shot measures against
+// a fixed baseline; a wired Manual one follows a tare (the shot's weight holds).
+inline bool tare_allowed(const BrewSnapshot& b) {
+  return !shot_in_flight(b) || (b.paddle_wired && b.mode == ShotMode::kManual);
+}
+
 // What comes off a raw reading to get shot grams (0 where the shot was tared).
 inline float shot_tare_g(const BrewSnapshot& b) {
   return shot_untared(b) ? b.start_weight_g : 0.0f;
@@ -218,7 +225,7 @@ inline float shot_tare_g(const BrewSnapshot& b) {
 // One definition — the label writer (update_home) and the fast writer
 // (pump_scale_chart) must never disagree.
 inline bool shows_net_weight(const BrewSnapshot& b) {
-  return shot_untared(b) && b.baseline_set && shot_in_flight(b);
+  return shot_untared(b) && shot_in_flight(b);
 }
 
 class IBrewController {
