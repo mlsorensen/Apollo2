@@ -12,6 +12,7 @@ its own: parts, drawing, steps and test.
 | **P4 5" or 4.3"** | [Apollo Link](#apollo-link-optional-p4-boards) board | [**PDF**](wiring/wiring-p4-5-4.3-apollo-link.pdf) · [picture](wiring/wiring-p4-5-4.3-apollo-link.png) |
 | **P4 X 8"** | opto cable (the usual choice) | [**PDF**](wiring/wiring-p4-x8-opto-cable.pdf) · [picture](wiring/wiring-p4-x8-opto-cable.png) |
 | **P4 X 8"** | [Apollo Link](#apollo-link-optional-p4-boards) board | [**PDF**](wiring/wiring-p4-x8-apollo-link.pdf) · [picture](wiring/wiring-p4-x8-apollo-link.png) |
+| **Any P4 above, Link and cables already made** | install only: [Apollo Link](#apollo-link-optional-p4-boards) board | [**PDF**](wiring/install-apollo-link.pdf) · [picture](wiring/install-apollo-link.png) |
 
 The rest of this page is the background: photos, the reasons behind each
 part, and what to do when something is off.
