@@ -27,8 +27,9 @@ const Palette kPalettes[] = {
     // status colors, thumb bumped so it never vanishes. Terminal-green accent
     // (the classic high-contrast look) so it doesn't read as another blue.
     {"Contrast",  0x000000, 0x000000, 0x1E1E1E, 0xFFFFFF, 0xD0D0D0, 0x00C853, 0x8A8A8A, 0x00E676, 0xFFD600, 0xFF3D2E, 0xFFD600},
-    // Rosso corsa accent on a dark warm-red body; giallo modena as warn.
-    {"Ferrari",   0x140607, 0x261013, 0x39151B, 0xFFF4EC, 0xBC8F86, 0xE8112D, 0x84443F, 0x63C74D, 0xFCD116, 0xFF7043, 0xFCD116},
+    // Deep red accent on a dark warm-red body; giallo modena as warn. The accent
+    // has almost no blue: with more it looks pink on the LCDs, dimmed most of all.
+    {"Ferrari",   0x140607, 0x261013, 0x39151B, 0xFFF4EC, 0xBC8F86, 0xBC0010, 0x84443F, 0x63C74D, 0xFCD116, 0xFF7043, 0xFCD116},
     // Sunset: coral accent over warm plum-brown.
     {"Sunset",    0x1A0F14, 0x2A181E, 0x392129, 0xFFEDE3, 0xB58F92, 0xFF7043, 0x6E4A50, 0x66BB6A, 0xFFCA28, 0xEF5350, 0xFFCA28},
     // Citrus: lime accent over deep olive (yellow-green, vs Forest's cool green).

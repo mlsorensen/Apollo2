@@ -17,6 +17,7 @@ the headings as plain lines); leave out a list that would be empty.
 
 ### Fixes
 - **A quick flush no longer uses up your recorded dose.** With a wired paddle, a flush before the shot took the dose. It now stays for the real shot.
+- **Deeper red in the Ferrari theme.** The old red looked bright and a little pink, most of all with the screen dimmed.
 
 ## v1.6.0
 
