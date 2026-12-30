@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** platform
-- **First decided:** 2026-07-25 · **Last changed:** 2026-10-30
+- **First decided:** 2026-07-25 · **Last changed:** 2026-12-30
 - **Boards:** all envs
 
 ## Context
@@ -30,7 +30,8 @@ twice](#ev-pins)).
 - The platform is pinned to an explicit release URL (55.03.312-1, [since
   2026-10-18](#history)) and every library to an exact version (lvgl 9.5.0,
   GFX 1.6.6, NimBLE-Arduino 2.5.0, esp-nimble-cpp 2.5.0, ArduinoJson 7.4.3)
-  ([why exact](#ev-pins)).
+  ([why exact](#ev-pins)). GFX is pinned by git commit, not by registry
+  version: the PlatformIO registry can drop old releases.
 - Release images are CI's job ([since](#history)); nothing is built locally
   for a release unless a platform, bootloader or partition-table change
   needs a bench unit for the OTA proof.
@@ -107,6 +108,9 @@ twice](#ev-pins)).
   (`605e553`).
 - 2026-10-30: `make build-release` removed from the release checklist
   (`cec4258`); the Makefile target stays for platform-change proofs.
+- 2026-12-30: GFX 1.6.6 was gone from the registry and a clean checkout no
+  longer built; pinned to its upstream commit (`dd977b7`, same source).
+
 
 ### Sources
 

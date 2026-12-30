@@ -90,7 +90,7 @@ record's header; do not edit by hand.
 - 2026-07-09 [P4 radio over the on-board ESP32-C6: esp-nimble-cpp, hostedInitBLE first, a self-updating slave, and measure the DMA pool](2026-07-09-p4-hosted-radio.md) (Accepted; last changed 2026-11-07)
 - 2026-07-17 [P4 silicon revisions: two binary-incompatible generations, one image each, picked per unit](2026-07-17-p4-silicon-revisions.md) (Accepted; last changed 2026-11-07)
 - 2026-07-18 [S3 boards: bring NimBLE up before WiFi, and never script a reset over USB-CDC](2026-07-18-s3-boot-order-and-serial-reset-trap.md) (Accepted; last changed 2026-09-09)
-- 2026-07-25 [One env while iterating, never build while flashing, the full matrix once as a single invocation](2026-07-25-build-discipline.md) (Accepted; last changed 2026-10-30)
+- 2026-07-25 [One env while iterating, never build while flashing, the full matrix once as a single invocation](2026-07-25-build-discipline.md) (Accepted; last changed 2026-12-30)
 - 2026-07-25 [The P4's SD slot and its C6 radio share one SDMMC controller: probe once, never deinit, recover from bad reads](2026-07-25-sd-slot-shares-the-radio-host.md) (Open; last changed 2026-11-07)
 - 2026-07-30 [Diagnostics that survive until someone looks: the log ring, a bounded /log, and a failed-allocation flight recorder in RTC memory](2026-07-30-diagnostics-that-survive-the-morning.md) (Accepted; last changed 2026-11-07)
 - 2026-09-10 [No new RAM use on a device build without its cost stated and an explicit OK](2026-09-10-memory-budget-rule.md) (Accepted; last changed 2026-11-07)
@@ -121,7 +121,7 @@ record's header; do not edit by hand.
 | 2026-07-22 | 2026-11-03 | [Flush and backflush: one duration everywhere, the sequence in the controller, Standby \| Flush on Home](2026-07-22-flush-and-backflush-on-home.md) | ux | Accepted |
 | 2026-07-22 | 2026-11-07 | [Releases are built by CI and published only after a maintainer approves](2026-07-22-release-process-and-publish-gate.md) | ota-release | Accepted |
 | 2026-07-23 | 2026-10-02 | [P4 boards power-cycle on USB plug or unplug: a break-before-make power mux, not firmware](2026-07-23-p4-usb-plug-power-cycle.md) | hardware | Accepted |
-| 2026-07-25 | 2026-10-30 | [One env while iterating, never build while flashing, the full matrix once as a single invocation](2026-07-25-build-discipline.md) | platform | Accepted |
+| 2026-07-25 | 2026-12-30 | [One env while iterating, never build while flashing, the full matrix once as a single invocation](2026-07-25-build-discipline.md) | platform | Accepted |
 | 2026-07-25 | 2026-11-07 | [The P4's SD slot and its C6 radio share one SDMMC controller: probe once, never deinit, recover from bad reads](2026-07-25-sd-slot-shares-the-radio-host.md) | platform | Open |
 | 2026-07-28 | 2026-12-27 | [Repo hygiene: generated output is built, photos are stripped, the S3 hybrid build is a dead end](2026-07-28-repo-hygiene.md) | ota-release | Accepted |
 | 2026-07-30 | 2026-11-07 | [Diagnostics that survive until someone looks: the log ring, a bounded /log, and a failed-allocation flight recorder in RTC memory](2026-07-30-diagnostics-that-survive-the-morning.md) | platform | Accepted |
