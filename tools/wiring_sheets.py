@@ -375,6 +375,57 @@ def draw_link_machine():
     return svg(256, s, SIDE_W)
 
 
+def draw_plug_x():
+    """Install sheet: the finished X 8 inch box from behind, plugs on the left,
+    and the made-up plug on the bottom end of its header."""
+    s = rect(1, 4, 186, 120, "#303134", "#111", 2, 9)
+    s += '<path d="M2 26H5Q9 27 9 32V96Q9 101 5 102H2Z" fill="#17181a" stroke="#55585c" stroke-width="1"/>'
+    for x, y in ((8, 15), (104, 11), (180, 15), (70, 24), (131, 24), (70, 104), (131, 104),
+                 (8, 113), (94, 117), (180, 113)):
+        s += f'<circle cx="{x}" cy="{y}" r="2.4" fill="#1b1c1e" stroke="#606366" stroke-width=".8"/>'
+    for row in range(3):
+        for x in (154, 164):
+            s += rect(x, 26 + row * 4, 8, 2, "#0c0c0c", r=1)
+    s += rect(66, 30, 9, 51, "#0c0c0c", "#77797c", .8, 1)
+    s += rect(63.5, 61.5, 14, 22, "none", "#FFE14D", 2.5, 3)
+    s += text(16, 68, "plugs", 11, 700, "#fff") + '<path d="M15 74H30M20 70L15 74L20 78" stroke="#fff" stroke-width="1.8" fill="none"/>'
+    s += '<path d="M79 62L212 3M79 83L212 129" stroke="#c9a800" stroke-width="1.5" stroke-dasharray="4 3"/>'
+    s += rect(206, 0, 134, 132, "#303134", r=3) + rect(214, 0, 32, 130, "#0c0c0c", "#77797c", 1, 2)
+    for i, (y, c) in enumerate(((22, YELLOW), (36, GREEN), (50, BLUE), (82, WHITE), (110, RED))):
+        s += wire([(250, y), (264, y), (296, 52 + i * 7)], c, 4)
+    s += '<path d="M294 66H340" stroke="#0a0a0a" stroke-width="42"/><path d="M294 45H340M294 87H340" stroke="#77797c" stroke-width="1"/>'
+    s += rect(210, 6, 42, 120, "#111", "#999", 2, 4)
+    for i in range(5):
+        s += f'<line x1="{219 + i * 6}" y1="14" x2="{219 + i * 6}" y2="118" stroke="#555" stroke-width="1.5"/>'
+    s += text(284, 26, "yellow", 12.5, 700, "#fff") + text(284, 116, "red", 12.5, 700, "#fff")
+    return svg(132, s, 340)
+
+
+def draw_link_install():
+    ys = [44, 100, 170, 226]
+    s = rect(150, 30, 200, 214, "#4B2A6B", "#2f1846", 2, 12)
+    s += text(250, 128, "Apollo Link", 17, 700, "#fff", "middle")
+    s += rect(223, 20, 54, 28, "#cfd3d6", "#555", 2, 6)
+    s += text(250, 38, "USB-C", 11.5, 700, anchor="middle")
+    s += text(250, 64, "leave EMPTY", 12.5, 700, "#FFE14D", "middle")
+    s += text(250, 79, "until the test passes", 12, 400, "#FFE14D", "middle")
+    s += '<circle cx="196" cy="160" r="7" fill="#46e07c" stroke="#fff" stroke-width="1.5"/>'
+    s += text(210, 164, "green LED", 12, 700, "#fff")
+    s += '<path d="M8 144H118" stroke="#1c1c1c" stroke-width="20" stroke-linecap="round"/>'
+    s += text(8, 124, "cable to Apollo", 13, 700)
+    for i, c in enumerate((WHITE, RED, BLUE, GREEN, YELLOW)):
+        s += wire([(116, 136 + i * 4), (128, 116 + i * 14), (150, 116 + i * 14)], c, 3)
+    s += rect(142, 102, 22, 84, "#f3f3f3", "#888", 1.5, 3)
+    s += rect(338, 58, 22, 172, "#f3f3f3", "#888", 1.5, 3)
+    for y, dst, name in ((78, 44, "MW"), (120, 100, "MB"), (174, 170, "P1"), (212, 226, "P2")):
+        c = BLUE if name[0] == "M" else YELLOW
+        s += wire([(352, y), (366, y), (384, dst), (436, dst)], c)
+        s += text(333, y + 4, name, 12.5, 700, "#fff", "end")
+    s += text(388, 77, "BLUE pair", 13, 700, BLUE) + text(388, 203, "YELLOW pair", 13, 700, "#8a6800")
+    s += machine_end(446, ys, [BLUE, BLUE, YELLOW, YELLOW], 744, 184)
+    return f'<svg viewBox="0 9 744 246" width="620" height="205">{s}</svg>'
+
+
 # --- Page --------------------------------------------------------------------
 
 def photo(name, box, w, turn=0):
@@ -424,6 +475,13 @@ figure { position: relative; flex: none } figure img { display: block; border-ra
 figcaption { font-size: 11.5px; margin-top: 2px; text-align: center }
 .tight .draw { padding: 4px 0 } .tight .warn { padding: 4px 12px } .tight ol li { padding-bottom: 2px }
 .roomy { font-size: 14.5px } .roomy li { padding-bottom: 9px } .roomy .need { margin-bottom: 14px } .roomy .need li { padding-bottom: 5px } .roomy h2 { font-size: 16px; margin-bottom: 7px }
+.install { font-size: 13.2px; padding-top: 22px } .install .draw { margin: 0; padding: 7px 0 } .install ol li { padding-bottom: 5px } .install h2 { font-size: 15.5px; margin-bottom: 4px }
+.install .cols { gap: 0 26px; grid-template-columns: minmax(0, 45fr) minmax(0, 55fr) } .install .cols > div { display: flex; flex-direction: column; gap: 9px }
+.plugs { display: grid; grid-template-columns: 372px 1fr; gap: 10px } .plugs > div { border: 1.5px solid #bbb; border-radius: 8px; padding: 8px 10px }
+.plugs p { font-size: 12.5px; margin-bottom: 5px } .plugs img { display: block; width: 100%; border-radius: 5px }
+.care { display: grid; grid-template-columns: 1fr 1fr; gap: 10px } .care div { border: 2px solid #D63230; border-radius: 6px; background: #fdeeed; padding: 5px 10px }
+.care b { color: #B3201E }
+.opt { border: 2px dashed #8a6800; border-radius: 8px; padding: 8px 10px 3px; background: #fffbea }
 footer { border-top: 1.5px solid #bbb; padding-top: 6px; font-size: 11.5px; color: #333 }
 """
 
@@ -460,7 +518,7 @@ def page(n, title, boards, warn, parts, drawings, left, right, undo, tools, cls=
         draws, left = framed, need + left
     return f"""<!doctype html><meta charset="utf-8"><title>Apollo 2 wiring: {title}</title><style>{CSS}</style><body class="{cls}">
 <header><div><h1>{title}</h1><p>For: <b>{boards}</b></p></div>
-<div class="no">Apollo 2 paddle wiring<br>Sheet {n} of 5</div></header>
+<div class="no">Apollo 2 paddle wiring<br>Sheet {n} of 6</div></header>
 <div class="warn">{warn}</div>
 {draws}
 <div class="cols"><div>{left}</div><div>{right}</div></div>
@@ -541,6 +599,57 @@ def link_sheet(n, size, boards, x_board):
         "<b>With the Link, the paddle still works when Apollo is off.</b>", LINK_TOOLS, "tight")
 
 
+def install_sheet():
+    """The Link with its cables already made: no parts, no crimping."""
+    head = photo("link-apollo-header.jpg", (195, 180, 1024, 475), 352, 180)
+    connect = ol([
+        ACCESS[0],
+        "<b>Route the black Apollo cable</b> through the machine, and into the brew head enclosure if you need it there. "
+        "Connect neither end yet.",
+        "Inside, toward the <b>front of the machine</b>, find the black sleeve with a <b>white and a black wire</b>, each with a plug. "
+        "Hard to reach? First pull the two white connectors off the brass fittings.",
+        "Pull both plugs apart. You now have <b>four loose ends</b>.",
+        "Click the <b>blue and yellow cable</b> into the Link.",
+        "Join <b>A, B, C, D</b>: blue pair to the thin wires, yellow pair to the thick ones. "
+        "Optional: wrap each joint in electrical tape.",
+        "Click the <b>black cable</b> into the Link. No USB-C yet.",
+        "With <b>Apollo powered off</b>, push the 14-way plug onto its back as pictured, "
+        "<b>red wire at the end</b> of the header.",
+    ])
+    test = ol([
+        "Keep the Link in view. Power Apollo from <b>its own USB-C</b>.",
+        "In <b>Settings &#8594; Micra &#8594; Controls</b> set <b>Wired paddle</b> on and "
+        "<b>Paddle wiring</b> to <b>Apollo Link</b>. The <b>green LED must be lit</b>.",
+        "Flip the paddle: <b>the shot timer runs</b>. Flip it back: <b>it stops</b>. "
+        "Note: switch the shot mode to Manual if no scale is available.",
+    ], 8)
+    power = ol([
+        "Route a USB-C cable through the machine to the Link. Unplug Apollo's own USB-C, then power the Link (5&nbsp;V, 1.5&nbsp;A min.). "
+        "<b>Apollo and the green LED must come on.</b>",
+    ], 11)
+    finish = ol([
+        "Tuck the Link in on the left, below the hot water tube.",
+        "<b>Test again:</b> green LED lit, and the timer follows the paddle.",
+        "Refit any connectors you pulled off, then the top panel. Plug the Micra in. On Home, pick <b>Auto shot</b>.",
+    ], 12)
+    return f"""<!doctype html><meta charset="utf-8"><title>Apollo 2: installing the Apollo Link</title><style>{CSS}</style><body class="install">
+<header><div><h1>Installing the Apollo Link</h1><p>Board and cables ready made. For: <b>ESP32-P4 5&#8243;, 4.3&#8243; and X 8&#8243;</b></p></div>
+<div class="no">Apollo 2 paddle wiring<br>Sheet 6 of 6</div></header>
+<div class="warn">UNPLUG THE MICRA FROM THE WALL before you open it, and keep it unplugged until the last step.</div>
+<div class="care"><div><b>Test the Link before giving it USB-C power.</b><br>A misplaced plug plus power can kill the display.</div>
+<div><b>Never pull a cable by its wires.</b><br>Always hold the plug itself, on every connector.</div></div>
+<div class="draw">{draw_link_install()}</div>
+<div class="plugs"><div><h2>Plug on Apollo: 5&#8243; and 4.3&#8243;</h2><p>Back of the board. Red end by the <b>RTC</b> plug.</p><img src="{head}"></div>
+<div><h2>Plug on Apollo: X 8&#8243;</h2><p>Back of the box, plugs on the left. <b>Bottom</b> end, red lowest.</p>{draw_plug_x()}</div></div>
+<div class="cols"><div><div><h2>Connect it</h2>{connect}</div></div>
+<div><div><h2>Test it, with the Link's USB-C empty</h2>{test}
+<p><b>LED dark, or no reaction?</b> Unplug Apollo and check the 14-way plug, then C and D. <b>Do not go on until this test passes.</b></p></div>
+<div class="opt"><h2>Optional, after the test: USB-C power</h2>{power}</div>
+<div><h2>Tuck it in and close up</h2>{finish}</div></div></div>
+<footer><b>With the Link, the paddle still works when Apollo is off.</b> DIY modification, not endorsed by La Marzocco, at your own risk.
+Making the cables, photos and background: <b>github.com/mlsorensen/Apollo2</b>, docs/WIRING.md</footer>"""
+
+
 SHEETS = {
     "wiring-s3-4.3c": lambda: page(
         1, "Paddle wiring: 4.3C", "ESP32-S3-Touch-LCD-4.3C and 4.3C-BOX", WARN,
@@ -557,6 +666,7 @@ SHEETS = {
     "wiring-p4-5-4.3-apollo-link": lambda: link_sheet(3, *P4_5_43),
     "wiring-p4-x8-opto-cable": lambda: opto_sheet(4, *P4_X8),
     "wiring-p4-x8-apollo-link": lambda: link_sheet(5, *P4_X8),
+    "install-apollo-link": install_sheet,
 }
 
 
